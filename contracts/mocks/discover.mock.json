@@ -1,0 +1,54 @@
+{
+  "_notice": "MOCK FIXTURE ONLY - 仅供 B0/B1 前端交互与契约评审使用，不代表真实知乎检索结果，禁止进入正式产品内容。",
+  "ok": true,
+  "data": {
+    "isMock": true,
+    "mode": "curated",
+    "notice": "当前为开发示例 Mock 数据（正式上线须替换为真实知乎热榜或经许可的真实来源卡片）。",
+    "retrievedAt": "2026-11-24T15:00:00+08:00",
+    "cards": [
+      {
+        "id": "mock_card_ai_coding",
+        "topic": "AI 编程工具真的能显著提高开发效率吗？",
+        "category": "技术 × 经济学",
+        "summary": "代码产出速度与完整项目交付效率并非同一指标；是否提效还取决于任务确定性、代码审查与长期维护成本。",
+        "boundary": "待核查条件：独立脚本开发 vs 多人复杂遗留系统",
+        "suggestedDirection": "探索衡量口径与组织流程瓶颈",
+        "sourceIds": ["mock_src_1"],
+        "sources": [
+          {
+            "id": "mock_src_1",
+            "url": "https://www.zhihu.com/",
+            "title": "【Mock 示例】AI 写代码更快，为什么项目交付周期未必缩短？",
+            "author": "示例作者 A（Mock）",
+            "kind": "zhihu",
+            "access": "summary",
+            "snippet": "编写样板代码耗时明显下降，但评审、调试与返工成本在复杂仓库中同步上升。",
+            "retrievedAt": "2026-11-24T15:00:00+08:00"
+          }
+        ]
+      },
+      {
+        "id": "mock_card_sleep_debt",
+        "topic": "周末补觉真的能还清工作日的“睡眠债”吗？",
+        "category": "健康 × 认知科学",
+        "summary": "周末延长睡眠可缓解主观困倦，但可能加剧“社会时差”，对代谢与注意力指标的恢复存在条件限制。",
+        "boundary": "待核查条件：偶发熬夜 vs 长期慢性睡眠剥夺",
+        "suggestedDirection": "对比主观疲劳与生理指标证据",
+        "sourceIds": ["mock_src_2"],
+        "sources": [
+          {
+            "id": "mock_src_2",
+            "url": "https://www.zhihu.com/",
+            "title": "【Mock 示例】周末补觉与昼夜节律偏移的相关讨论",
+            "author": null,
+            "kind": "zhihu",
+            "access": "summary",
+            "snippet": "注意：本样例刻意将 author 置为 null，用于验证前端显示“作者信息未提供”。",
+            "retrievedAt": "2026-11-24T15:00:00+08:00"
+          }
+        ]
+      }
+    ]
+  }
+}

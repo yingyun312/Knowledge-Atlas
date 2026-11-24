@@ -1,0 +1,19 @@
+{
+  "_notice": "MOCK FIXTURE ONLY - 扩展检索未发现有增量价值的新关联时的标准返回样例。",
+  "ok": true,
+  "data": {
+    "isMock": true,
+    "status": "no_new_knowledge",
+    "nodes": [],
+    "edges": [],
+    "sources": [],
+    "weakSuggestions": [
+      {
+        "topic": "代码审查文化在不同互联网公司的演进",
+        "reason": "检索到相关讨论但与当前原问题核心主线较弱，可作为独立新主题探索。",
+        "domains": ["工程文化"]
+      }
+    ],
+    "message": "当前方向暂未找到相对已有图谱有增量价值的新关联，已保留原图，可尝试切换其他节点或探索方向。"
+  }
+}

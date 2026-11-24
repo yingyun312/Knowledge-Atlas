@@ -1,0 +1,43 @@
+{
+  "_notice": "MOCK FIXTURE ONLY - 无来源/空结果、无效输入、超时、限额与上游不可用标准错误样例。",
+  "emptyResult": {
+    "ok": false,
+    "error": {
+      "code": "EMPTY_RESULT",
+      "message": "未检索到与该问题相关的知乎资料，建议缩短关键词或换一种提问方式。",
+      "retryable": false
+    }
+  },
+  "invalidInput": {
+    "ok": false,
+    "error": {
+      "code": "INVALID_INPUT",
+      "message": "探索主题不能为空，且长度需在 2 至 120 个字符之间。",
+      "retryable": false
+    }
+  },
+  "timeout": {
+    "ok": false,
+    "error": {
+      "code": "TIMEOUT",
+      "message": "检索与知识分析耗时较长，请求已超时。当前图谱与已读内容已保留，你可以直接重试。",
+      "retryable": true
+    }
+  },
+  "rateLimited": {
+    "ok": false,
+    "error": {
+      "code": "RATE_LIMITED",
+      "message": "当前知乎检索或模型调用额度已达上限，请稍后再试；你仍可继续阅读当前图谱与已保存的个人星空。",
+      "retryable": true
+    }
+  },
+  "upstreamUnavailable": {
+    "ok": false,
+    "error": {
+      "code": "UPSTREAM_UNAVAILABLE",
+      "message": "外部检索服务暂时不可用，系统不会生成无来源的虚构节点，请稍后重试。",
+      "retryable": true
+    }
+  }
+}

@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>知脉 Knowledge Atlas｜可点击交互线框原型（B0 Mock 评审版）</title>
+  <style>
+    :root {
+      --bg-canvas: #F8F7F4;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1EFEA;
+      --border-default: #E2DFD7;
+      --border-strong: #C9C4B8;
+      --text-primary: #1A1D21;
+      --text-secondary: #4E5560;
+      --text-muted: #7B828E;
+      --accent-primary: #0F766E;
+      --accent-primary-hover: #0D5F59;
+      --accent-soft: #E6F4F1;
+
+      --state-supported-fg: #166534;
+      --state-supported-bg: #DCFCE7;
+      --state-limited-fg: #92400E;
+      --state-limited-bg: #FEF3C7;
+      --state-disputed-fg: #9A3412;
+      --state-disputed-bg: #FFEDD5;
+      --state-hypothesis-fg: #3730A3;
+      --state-hypothesis-bg: #E0E7FF;
+
+      --sky-bg-top: #0E1326;
+      --sky-bg-bottom: #1A1F3C;
+      --sky-surface: rgba(255, 255, 255, 0.07);
+      --sky-border: rgba(255, 255, 255, 0.16);
+      --sky-text-primary: #F3F5FA;
+      --sky-text-secondary: #A9B2C7;
+      --star-gold: #F5C451;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.55;
+    }
+
+    /* Mock disclaimer & QA simulator bar */
+    .wireframe-banner {
+      background: #1F2937;
+      color: #F9FAFB;
+      padding: 8px 16px;
+      font-size: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .wireframe-banner strong { color: #FCD34D; }
+    .qa-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .qa-controls select, .qa-controls button {
+      background: #374151;
+      color: #F9FAFB;
+      border: 1px solid #4B5563;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .qa-controls button:hover { background: #4B5563; }
+
+    /* Shell & Mobile preview mode */
+    .app-frame {
+      margin: 0 auto;
+      min-height: calc(100vh - 38px);
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-canvas);
+      transition: max-width 0.2s ease;
+    }
+    .app-frame.mobile-sim {
+      max-width: 390px;
+      border-left: 1px solid var(--border-strong);
+      border-right: 1px solid var(--border-strong);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Global top nav */
+    .topnav {
+      height: 58px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-default);
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .brand-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--accent-primary);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .nav-tab.active {
+      background: var(--accent-soft);
+      color: var(--accent-primary);
+      font-weight: 600;
+    }
+    .star-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #1A1F3C;
+      color: var(--star-gold);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+    }
+
+    /* Shared UI primitives */
+    .btn {
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-subtle); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-primary-hover); border-color: var(--accent-primary-hover); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-supported { background: var(--state-supported-bg); color: var(--state-supported-fg); }
+    .badge-limited { background: var(--state-limited-bg); color: var(--state-limited-fg); }
+    .badge-disputed { background: var(--state-disputed-bg); color: var(--state-disputed-fg); }
+    .badge-hypothesis { background: var(--state-hypothesis-bg); color: var(--state-hypothesis-fg); }
+    .badge-domain { background: var(--bg-subtle); color: var(--text-secondary); border: 1px solid var(--border-default); }
+    .badge-mock { background: #FEF2F2; color: #991B1B; border: 1px dashed #FCA5A5; }
+
+    /* Discover Page */
+    .discover-wrap {
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+    .hero {
+      margin-bottom: 24px;
+    }
+    .hero h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0 0 18px;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+    .search-bar {
+      display: flex;
+      gap: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 6px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+    }
+    .search-bar input {
+      flex: 1;
+      border: none;
+      outline: none;
+      padding: 8px 12px;
+      font-size: 15px;
+      background: transparent;
+    }
+    .input-error {
+      color: #B91C1C;
+      font-size: 12px;
+      margin-top: 6px;
+      min-height: 18px;
+    }
+    .source-mode-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 18px 0 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .mobile-sim .card-grid { grid-template-columns: 1fr; }
+    @media (max-width: 768px) {
+      .card-grid { grid-template-columns: 1fr; }
+    }
+    .discover-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .discover-card h3 { margin: 0; font-size: 17px; line-height: 1.4; }
+    .discover-card p { margin: 0; font-size: 14px; color: var(--text-secondary); }
+    .card-boundary {
+      background: var(--bg-subtle);
+      border-left: 3px solid var(--accent-primary);
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      border-radius: 0 6px 6px 0;
+    }
+    .card-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-default);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .source-link {
+      color: var(--accent-primary);
+      text-decoration: none;
+      font-size: 12px;
+    }
+    .source-link:hover { text-decoration: underline; }
+
+    /* Explore Workbench */
+    .workbench {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 96px);
+      min-height: 620px;
+    }
+    .wb-header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-default);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .root-anchor {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .root-anchor-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-primary);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .root-anchor-title {
+      font-weight: 600;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .wb-body {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 230px 1fr 360px;
+      min-height: 0;
+      position: relative;
+    }
+    .mobile-sim .wb-body {
+      grid-template-columns: 1fr;
+    }
+    .wb-left {
+      background: var(--bg-subtle);
+      border-right: 1px solid var(--border-default);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .mobile-sim .wb-left { display: none; }
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 0 0 8px;
+    }
+    .path-item {
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      border: 1px solid transparent;
+    }
+    .path-item:hover { background: var(--bg-surface); }
+    .path-item.active {
+      background: var(--bg-surface);
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+      font-weight: 600;
+    }
+    .weak-box {
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+    }
+
+    .wb-center {
+      position: relative;
+      background: radial-gradient(#DEDBD2 1px, transparent 1px) var(--bg-canvas);
+      background-size: 20px 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .canvas-toolbar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 5;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .graph-svg {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    .graph-node { cursor: pointer; }
+    .graph-edge-hit { cursor: pointer; }
+
+    .wb-right {
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border-default);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .mobile-sim .wb-right {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 55%;
+      border-left: none;
+      border-top: 2px solid var(--accent-primary);
+      border-radius: 14px 14px 0 0;
+      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.14);
+      z-index: 10;
+    }
+
+    .detail-box {
+      background: var(--bg-subtle);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+    }
+    .blindspot-box {
+      background: #FFFBEB;
+      border: 1px solid #FCD34D;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+    }
+    .source-item {
+      border: 1px solid var(--border-default);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+      background: var(--bg-surface);
+      margin-bottom: 8px;
+    }
+    .expand-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .wb-statusbar {
+      height: 34px;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-default);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Universe Page */
+    .universe-page {
+      flex: 1;
+      background: linear-gradient(180deg, var(--sky-bg-top), var(--sky-bg-bottom));
+      color: var(--sky-text-primary);
+      padding: 24px 20px 60px;
+    }
+    .universe-inner {
+      max-width: 1060px;
+      margin: 0 auto;
+    }
+    .sky-canvas-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--sky-border);
+      border-radius: 14px;
+      height: 300px;
+      position: relative;
+      overflow: hidden;
+      margin: 18px 0 24px;
+    }
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .mobile-sim .history-grid { grid-template-columns: 1fr; }
+    .star-card {
+      background: var(--sky-surface);
+      border: 1px solid var(--sky-border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--bg-surface);
+      border-radius: 14px;
+      max-width: 560px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .modal h2 { margin: 0 0 10px; font-size: 18px; }
+    .star-burst {
+      text-align: center;
+      padding: 24px 12px;
+    }
+    .star-burst-icon {
+      font-size: 46px;
+      color: var(--star-gold);
+      text-shadow: 0 0 24px rgba(245, 196, 81, 0.7);
+      animation: pop 0.7s ease;
+    }
+    @keyframes pop {
+      0% { transform: scale(0.4); opacity: 0; }
+      70% { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(1); }
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- Wireframe disclaimer & QA state bar -->
+  <div class="wireframe-banner">
+    <div>
+      <strong>交互线框原型（B0 设计评审版 · 非正式产品代码）</strong> · 所有卡片与图谱均为明确标注的 Mock 样例，仅用于验证三页路径、Connection 解释、点星条件与异常态。
+    </div>
+    <div class="qa-controls">
+      <label for="apiMode">模拟接口状态：</label>
+      <select id="apiMode">
+        <option value="normal">正常返回（Mock）</option>
+        <option value="no_new">扩展：无新增知识 (NO_NEW_KNOWLEDGE)</option>
+        <option value="empty">搜索：空结果 (EMPTY_RESULT)</option>
+        <option value="timeout">故障：接口超时 (TIMEOUT)</option>
+        <option value="rate_limit">故障：限额不足 (RATE_LIMITED)</option>
+      </select>
+      <button id="toggleMobileBtn" type="button">切换手机视口 (390px)</button>
+      <button id="resetStorageBtn" type="button">清空演示本地记录</button>
+    </div>
+  </div>
+
+  <div class="app-frame" id="appFrame">
+    <!-- Global Navigation -->
+    <header class="topnav">
+      <div class="brand" id="brandHome">
+        <span class="brand-badge">脉</span>
+        <span>知脉 Knowledge Atlas</span>
+      </div>
+      <nav class="nav-tabs" aria-label="主导航">
+        <button class="nav-tab active" data-page="discover" type="button">发现</button>
+        <button class="nav-tab" data-page="explore" type="button">探索</button>
+        <button class="nav-tab" data-page="universe" type="button">我的星空</button>
+      </nav>
+      <button class="star-pill" id="navStarPill" type="button" title="查看我的知识星空">
+        ★ <span id="starCountBadge">0</span> 颗星
+      </button>
+    </header>
+
+    <!-- PAGE 1: DISCOVER -->
+    <main id="page-discover" class="discover-wrap">
+      <section class="hero">
+        <h1>从一次好奇，走向更完整的理解</h1>
+        <p>选择一张真实来源的认知卡片，或直接输入你想弄明白的复杂问题。</p>
+        <form class="search-bar" id="discoverSearchForm">
+          <input id="discoverSearchInput" type="text" placeholder="例如：AI 编程工具真的能显著提高开发效率吗？" />
+          <button class="btn btn-primary" type="submit">开始探索</button>
+        </form>
+        <div class="input-error" id="searchError"></div>
+      </section>
+
+      <div class="source-mode-bar">
+        <div>
+          当前卡片模式：<span class="badge badge-mock">开发示例 Mock（非实时知乎数据）</span>
+          <span style="margin-left:8px;">正式版标注：实时热榜 / 人工预审真实来源 / 缓存</span>
+        </div>
+        <div id="scrollHint">返回发现页时自动恢复滚动位置</div>
+      </div>
+
+      <section class="card-grid" id="discoverCards"></section>
+    </main>
+
+    <!-- PAGE 2: EXPLORE WORKBENCH -->
+    <main id="page-explore" class="workbench hidden">
+      <div class="wb-header">
+        <button class="btn btn-sm" id="backDiscoverBtn" type="button">← 返回发现</button>
+        <div class="root-anchor" id="rootAnchorClick" title="点击定位根问题并查看新增理解">
+          <span class="root-anchor-label">原始主题</span>
+          <span class="root-anchor-title" id="wbRootTitle">尚未选择主题</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" id="focusRootBtn" type="button">回到根问题</button>
+          <button class="btn btn-sm" id="newTopicBtn" type="button">新建主题</button>
+          <button class="btn btn-sm btn-primary" id="saveExploreBtn" type="button">保存 / 结束探索</button>
+        </div>
+      </div>
+
+      <div class="wb-body">
+        <!-- Left: Path & Weak suggestions -->
+        <aside class="wb-left">
+          <div>
+            <div class="panel-title">已探索路径</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;" id="progressMeta">已访问 0 节点 · 0 条边</div>
+            <div id="pathList"></div>
+          </div>
+          <div>
+            <div class="panel-title">延伸灵感（弱关联）</div>
+            <div id="weakList" style="font-size:12px;color:var(--text-muted);">暂无弱关联建议。弱关联不会强行连入当前主图，可一键开启独立新主题。</div>
+          </div>
+        </aside>
+
+        <!-- Center: 2D Interactive SVG Graph -->
+        <section class="wb-center">
+          <div class="canvas-toolbar">
+            <button class="btn btn-sm" id="zoomInBtn" type="button">放大 +</button>
+            <button class="btn btn-sm" id="zoomOutBtn" type="button">缩小 -</button>
+            <button class="btn btn-sm" id="resetViewBtn" type="button">重置视图</button>
+            <button class="btn btn-sm" id="toggleListModeBtn" type="button">列表视图</button>
+          </div>
+          <svg id="graphSvg" class="graph-svg" viewBox="0 0 800 540" aria-label="2D 知识关系图谱"></svg>
+          <div id="graphListFallback" class="hidden" style="padding:56px 16px 16px;overflow-y:auto;height:100%;"></div>
+        </section>
+
+        <!-- Right: Node / Edge Inspector -->
+        <aside class="wb-right" id="inspectorPanel"></aside>
+      </div>
+
+      <div class="wb-statusbar">
+        <div id="statusText">就绪 · 点击节点查看详情，点击连线查看 Connection 解释</div>
+        <div id="statusRetryWrap"></div>
+      </div>
+    </main>
+
+    <!-- PAGE 3: MY UNIVERSE -->
+    <main id="page-universe" class="universe-page hidden">
+      <div class="universe-inner">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h1 style="margin:0 0 4px;font-size:24px;">我的知识星空</h1>
+            <p style="margin:0;color:var(--sky-text-secondary);font-size:13px;">
+              每一颗星代表一次完成并确认保存的主题探索（本地浏览器存储，点击即可恢复完整图谱）。
+            </p>
+          </div>
+          <div id="universeStats" style="font-size:13px;color:var(--star-gold);"></div>
+        </div>
+
+        <div class="sky-canvas-box" id="skyCanvasBox"></div>
+        <div id="universeHistoryWrap"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Recap & Save Modal -->
+  <div class="modal-backdrop" id="recapModal">
+    <div class="modal" id="recapModalContent"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'zhimai_wireframe_state_v1';
+
+    const STATE_META = {
+      supported: { label: '✓ 有资料支撑', cls: 'badge-supported' },
+      limited: { label: '△ 依据有限', cls: 'badge-limited' },
+      disputed: { label: '⇄ 存在争议', cls: 'badge-disputed' },
+      hypothesis: { label: '? 待验证联系', cls: 'badge-hypothesis' }
+    };
+
+    const RELATION_LABEL = {
+      related: '相关',
+      prerequisite: '前置知识',
+      explains: '有助解释',
+      supports: '支持',
+      challenges: '限制/反驳',
+      depends_on: '条件依赖'
+    };
+
+    const ACCESS_LABEL = {
+      summary: '基于搜索摘要，未核读全文',
+      full: '已核读正文',
+      metadata: '仅元信息'
+    };
+
+    const MOCK_CARDS = [
+      {
+        id: 'card_ai_coding',
+        topic: 'AI 编程工具真的能显著提高开发效率吗？',
+        category: '技术 × 经济学',
+        summary: '代码生成速度与端到端项目交付效率并非同一指标；是否提效取决于任务复杂度、代码审查与长期维护成本。',
+        boundary: '待核查条件：绿色新项目 vs 复杂遗留系统的差异',
+        sources: [
+          {
+            id: 'src_mock_1',
+            url: 'https://www.zhihu.com/',
+            title: '【Mock 示例】关于 AI 辅助编程在团队交付中真实效率变化的讨论',
+            author: '示例答主 A（Mock）',
+            kind: 'zhihu',
+            access: 'summary',
+            snippet: '写样板代码确实快了一倍，但 PR 评审和隐蔽 Bug 排查时间同步上升。',
+            retrievedAt: '2026-11-24T15:00:00+08:00'
+          }
+        ]
+      },
+      {
+        id: 'card_sleep_debt',
+        topic: '周末补觉真的能还清工作日的“睡眠债”吗？',
+        category: '健康 × 认知科学',
+        summary: '短时补觉可缓解主观困倦，但对昼夜节律偏移和代谢指标的恢复存在明显条件限制。',
+        boundary: '待核查条件：慢性长期缺觉 vs 偶发熬夜',
+        sources: [
+          {
+            id: 'src_mock_2',
+            url: 'https://www.zhihu.com/',
+            title: '【Mock 示例】周末睡懒觉与社会时差对昼夜节律的影响',
+            author: null,
+            kind: 'zhihu',
+            access: 'summary',
+            snippet: '部分对照研究指出补觉能改善主观疲劳，但胰岛素敏感性未必完全恢复。',
+            retrievedAt: '2026-11-24T15:00:00+08:00'
+          }
+        ]
+      }
+    ];
+
+    function buildInitialGraph(topic) {
+      const rootId = 'n_root';
+      const isAiTopic = topic.includes('AI') || topic.includes('编程') || topic.includes('效率');
+      return {
+        rootId,
+        nodes: [
+          {
+            id: rootId,
+            type: 'question',
+            title: topic,
+            summary: isAiTopic
+              ? '围绕“编码提速是否等于项目交付提效”展开，区分局部产出、团队协作与长期维护三个层次。'
+              : `针对「${topic}」建立初始探索锚点（Mock 示例），优先拆解核心定义、关键条件与跨领域视角。`,
+            domains: isAiTopic ? ['软件工程', '技术管理'] : ['主题探索'],
+            sourceIds: ['src_init_1'],
+            state: 'disputed',
+            blindSpot: '多数讨论只衡量“写代码耗时”，忽略了需求澄清、联调测试与后续返工成本。',
+            x: 160, y: 260
+          },
+          {
+            id: 'n_delivery',
+            type: 'concept',
+            title: '代码产出 vs 端到端交付效率',
+            summary: '软件工程中的交付效率取决于瓶颈环节（需求、评审、测试、部署），而非单一编码阶段吞吐量。',
+            domains: ['软件工程'],
+            sourceIds: ['src_init_1'],
+            state: 'supported',
+            blindSpot: '缺少对不同规模团队（独立开发者 vs 多人协作仓库）的分层数据。',
+            x: 410, y: 120
+          },
+          {
+            id: 'n_maintenance',
+            type: 'claim',
+            title: '隐性维护与代码审查成本上升',
+            summary: 'AI 生成的看似可运行代码可能增加代码重复率与理解负担，把成本后移给 Review 与线上排障。',
+            domains: ['软件工程', '质量保障'],
+            sourceIds: ['src_init_2'],
+            state: 'limited',
+            x: 410, y: 260
+          },
+          {
+            id: 'n_task_cond',
+            type: 'evidence',
+            title: '适用条件：任务确定性与经验水平',
+            summary: '在明确边界的脚本/样板任务中提速显著；在复杂架构改造中收益明显收窄甚至反转。',
+            domains: ['实证研究'],
+            sourceIds: ['src_init_2'],
+            state: 'disputed',
+            x: 410, y: 400
+          }
+        ],
+        edges: [
+          {
+            id: 'e_root_delivery',
+            from: rootId,
+            to: 'n_delivery',
+            relation: 'prerequisite',
+            parentReason: '回答“是否提效”前必须先厘清“效率”的衡量口径。',
+            rootReason: '区分局部编码速度与整体交付效率，是解开原问题争议的核心框架。',
+            novelty: '引入端到端交付周期视角，避免把代码行数等同于生产力。',
+            sourceIds: ['src_init_1'],
+            state: 'supported'
+          },
+          {
+            id: 'e_root_maint',
+            from: rootId,
+            to: 'n_maintenance',
+            relation: 'challenges',
+            parentReason: '从全生命周期角度限制“局部写得快就一定提效”的结论。',
+            rootReason: '揭示短期提速可能被后期审查与维护成本抵消。',
+            novelty: '指出成本从“编写期”向“审查与维护期”转移的机制。',
+            sourceIds: ['src_init_2'],
+            state: 'limited'
+          },
+          {
+            id: 'e_root_cond',
+            from: rootId,
+            to: 'n_task_cond',
+            relation: 'depends_on',
+            parentReason: '提效结论高度依赖任务类型与使用者经验。',
+            rootReason: '解释为何不同团队对原问题给出截然相反的体感反馈。',
+            novelty: '将笼统争论拆解为可验证的任务条件维度。',
+            sourceIds: ['src_init_2'],
+            state: 'disputed'
+          }
+        ],
+        sources: [
+          {
+            id: 'src_init_1',
+            url: 'https://www.zhihu.com/',
+            title: '【Mock】为什么 AI 写代码很快，但项目上线时间没怎么缩短？',
+            author: '工程效率研究者（Mock）',
+            kind: 'zhihu',
+            access: 'summary',
+            snippet: '研发流程里编码通常只占总交付时间的 20%-30%，评审与测试才是主要瓶颈。',
+            retrievedAt: '2026-11-24T15:05:00+08:00'
+          },
+          {
+            id: 'src_init_2',
+            url: 'https://www.zhihu.com/',
+            title: '【Mock】使用 AI 编程半年后，团队代码库维护体验观察',
+            author: null,
+            kind: 'zhihu',
+            access: 'summary',
+            snippet: '初级开发者产出变快，但资深工程师花在审阅和重构 AI 代码上的时间明显增加。',
+            retrievedAt: '2026-11-24T15:05:00+08:00'
+          }
+        ]
+      };
+    }
+
+    function getMockExpandPatch(nodeId, direction) {
+      if (direction === 'lateral') {
+        return {
+          nodes: [
+            {
+              id: 'n_solow',
+              type: 'concept',
+              title: '经济学：生产率悖论（Solow Paradox）',
+              summary: '新技术早期投入未必立刻反映在整体产出统计中，往往需要配套组织流程重构后才释放红利。',
+              domains: ['经济学', '跨学科桥梁'],
+              sourceIds: ['src_exp_lat_1'],
+              state: 'supported',
+              blindSpot: '需要核查研发组织流程（如自动化测试、模块解耦）是否已适配 AI 生成节奏。',
+              x: 650, y: 120
+            },
+            {
+              id: 'n_delivery', // Intentional duplicate ID to test deduplication reuse!
+              type: 'concept',
+              title: '代码产出 vs 端到端交付效率',
+              summary: '已有节点复用测试：不会重复绘制节点。',
+              domains: ['软件工程'],
+              sourceIds: ['src_init_1'],
+              state: 'supported',
+              x: 410, y: 120
+            }
+          ],
+          edges: [
+            {
+              id: `e_${nodeId}_solow`,
+              from: nodeId,
+              to: 'n_solow',
+              relation: 'explains',
+              parentReason: '用经济学中新技术与组织生产率的关系，横向解释软件交付瓶颈现象。',
+              rootReason: '帮助理解原问题：AI 编程目前处于局部工具提速期，整体提效依赖流程配套升级。',
+              novelty: '跨越到经济学视角，引入“配套流程滞后”这一关键解释变量。',
+              sourceIds: ['src_exp_lat_1'],
+              state: 'supported'
+            }
+          ],
+          sources: [
+            {
+              id: 'src_exp_lat_1',
+              url: 'https://www.zhihu.com/',
+              title: '【Mock】从索洛生产率悖论看 AI 工具在企业落地的真实收益',
+              author: '宏观与技术史作者（Mock）',
+              kind: 'zhihu',
+              access: 'summary',
+              snippet: '历史上电气化和计算机普及都经历了“工具先快、流程后跟上”的滞后期。',
+              retrievedAt: '2026-11-24T15:10:00+08:00'
+            }
+          ],
+          weakSuggestions: [
+            {
+              topic: '罗伯特·索洛的经济增长模型历史背景',
+              reason: '与“AI 编程效率”原题直接关联较弱，但若对经济学史感兴趣可另开独立探索。'
+            }
+          ]
+        };
+      } else {
+        return {
+          nodes: [
+            {
+              id: 'n_bottleneck',
+              type: 'concept',
+              title: '约束理论：非瓶颈优化不提升系统吞吐',
+              summary: '若团队交付瓶颈在需求评审与集成测试，仅加速编码环节会产生大量待审 PR 积压。',
+              domains: ['系统工程', '运筹学'],
+              sourceIds: ['src_exp_ver_1'],
+              state: 'supported',
+              blindSpot: '缺少真实团队 PR 队列等待时长的前后对比数据。',
+              x: 650, y: 310
+            }
+          ],
+          edges: [
+            {
+              id: `e_${nodeId}_bottleneck`,
+              from: nodeId,
+              to: 'n_bottleneck',
+              relation: 'prerequisite',
+              parentReason: '从底层机制解释为何编码阶段提速反而可能制造评审拥堵。',
+              rootReason: '直接回答原问题：要让 AI 编程显著提效，必须同步优化评审与验证瓶颈。',
+              novelty: '给出“瓶颈转移与在制品积压”的具体因果机制。',
+              sourceIds: ['src_exp_ver_1'],
+              state: 'supported'
+            }
+          ],
+          sources: [
+            {
+              id: 'src_exp_ver_1',
+              url: 'https://www.zhihu.com/',
+              title: '【Mock】用约束理论（TOC）分析研发流程中的 AI 提效误区',
+              author: null,
+              kind: 'zhihu',
+              access: 'summary',
+              snippet: '在非瓶颈环节提高产出，只会让下游代码评审队列变长。',
+              retrievedAt: '2026-11-24T15:11:00+08:00'
+            }
+          ],
+          weakSuggestions: []
+        };
+      }
+    }
+
+    // App State
+    let persisted = loadPersisted();
+    let currentPage = 'discover';
+    let discoverScrollY = 0;
+    let activeExploration = null;
+    let selectedType = 'node'; // 'node' | 'edge'
+    let selectedId = null;
+    let weakSuggestions = [];
+    let viewScale = 1;
+    let listMode = false;
+
+    function loadPersisted() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { explorations: {}, stars: {} };
+    }
+
+    function savePersisted() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      updateStarCount();
+    }
+
+    function updateStarCount() {
+      const count = Object.keys(persisted.stars).length;
+      document.getElementById('starCountBadge').textContent = String(count);
+    }
+
+    function setStatus(msg, retryFn) {
+      document.getElementById('statusText').textContent = msg;
+      const wrap = document.getElementById('statusRetryWrap');
+      wrap.innerHTML = '';
+      if (retryFn) {
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-sm';
+        btn.textContent = '重试';
+        btn.onclick = retryFn;
+        wrap.appendChild(btn);
+      }
+    }
+
+    function switchPage(page) {
+      if (currentPage === 'discover' && page !== 'discover') {
+        discoverScrollY = window.scrollY;
+      }
+      currentPage = page;
+      document.querySelectorAll('.nav-tab').forEach(t => {
+        t.classList.toggle('active', t.dataset.page === page);
+      });
+      document.getElementById('page-discover').classList.toggle('hidden', page !== 'discover');
+      document.getElementById('page-explore').classList.toggle('hidden', page !== 'explore');
+      document.getElementById('page-universe').classList.toggle('hidden', page !== 'universe');
+
+      if (page === 'discover') {
+        setTimeout(() => window.scrollTo({ top: discoverScrollY, behavior: 'instant' }), 0);
+      } else if (page === 'explore') {
+        renderWorkbench();
+      } else if (page === 'universe') {
+        renderUniverse();
+      }
+    }
+
+    // Discover rendering
+    function renderDiscover() {
+      const container = document.getElementById('discoverCards');
+      container.innerHTML = '';
+      MOCK_CARDS.forEach(card => {
+        const el = document.createElement('article');
+        el.className = 'discover-card';
+        const src = card.sources[0];
+        el.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span class="badge badge-domain">${card.category}</span>
+            <span class="badge badge-mock">Mock 样例</span>
+          </div>
+          <h3>${card.topic}</h3>
+          <p>${card.summary}</p>
+          <div class="card-boundary">${card.boundary}</div>
+          <div class="card-footer">
+            <div>
+              <a class="source-link" href="${src.url}" target="_blank" rel="noopener">↗ ${src.title}</a>
+              <div style="font-size:11px;color:var(--text-muted);">
+                ${src.author || '作者信息未提供'} · ${ACCESS_LABEL[src.access]}
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" type="button">开始探索 →</button>
+          </div>
+        `;
+        el.querySelector('button').onclick = () => startExploration(card.topic);
+        container.appendChild(el);
+      });
+    }
+
+    function startExploration(topic) {
+      const apiMode = document.getElementById('apiMode').value;
+      if (apiMode === 'empty') {
+        document.getElementById('searchError').textContent = '模拟状态 [EMPTY_RESULT]：未找到与该主题相关的知乎资料，请尝试改写关键词。';
+        return;
+      }
+      if (apiMode === 'timeout') {
+        document.getElementById('searchError').textContent = '模拟状态 [TIMEOUT]：检索请求超时，未覆盖已有数据，请重试。';
+        return;
+      }
+      if (apiMode === 'rate_limit') {
+        document.getElementById('searchError').textContent = '模拟状态 [RATE_LIMITED]：当前接口额度受限，可继续浏览已保存星空。';
+        return;
+      }
+      document.getElementById('searchError').textContent = '';
+
+      const now = new Date().toISOString();
+      const id = 'exp_' + Date.now();
+      const graph = buildInitialGraph(topic);
+      activeExploration = {
+        id,
+        version: 1,
+        graph,
+        activeNodeId: graph.rootId,
+        visitedNodeIds: [graph.rootId],
+        pathNodeIds: [graph.rootId],
+        status: 'in_progress',
+        createdAt: now,
+        updatedAt: now
+      };
+      selectedType = 'node';
+      selectedId = graph.rootId;
+      weakSuggestions = [];
+      viewScale = 1;
+      switchPage('explore');
+      setStatus('已生成初始图谱（Mock 样例）· 点击节点查看详情，点击连线查看 Connection 解释');
+    }
+
+    function openSavedExploration(expId) {
+      const saved = persisted.explorations[expId];
+      if (!saved) return;
+      activeExploration = JSON.parse(JSON.stringify(saved));
+      selectedType = 'node';
+      selectedId = activeExploration.activeNodeId || activeExploration.graph.rootId;
+      weakSuggestions = [];
+      switchPage('explore');
+      setStatus('已从个人星空恢复探索图谱与路径，可继续展开或更新保存');
+    }
+
+    // Workbench rendering
+    function renderWorkbench() {
+      if (!activeExploration) {
+        document.getElementById('wbRootTitle').textContent = '尚未开启探索（请从发现页选择卡片或搜索）';
+        document.getElementById('graphSvg').innerHTML = '';
+        document.getElementById('pathList').innerHTML = '';
+        document.getElementById('inspectorPanel').innerHTML = `
+          <div class="detail-box">
+            <strong>还没有正在进行的探索</strong>
+            <p style="margin:6px 0 12px;color:var(--text-secondary);">你可以前往发现页选择认知卡片，或直接输入一个问题开始。</p>
+            <button class="btn btn-primary btn-sm" type="button" onclick="switchPage('discover')">前往发现页</button>
+          </div>
+        `;
+        return;
+      }
+
+      const g = activeExploration.graph;
+      const rootNode = g.nodes.find(n => n.id === g.rootId);
+      document.getElementById('wbRootTitle').textContent = rootNode ? rootNode.title : '';
+      document.getElementById('progressMeta').textContent =
+        `已访问 ${activeExploration.visitedNodeIds.length}/${g.nodes.length} 节点 · ${g.edges.length} 条关系`;
+
+      // Path list
+      const pathList = document.getElementById('pathList');
+      pathList.innerHTML = '';
+      activeExploration.pathNodeIds.forEach((nid, idx) => {
+        const node = g.nodes.find(n => n.id === nid);
+        if (!node) return;
+        const div = document.createElement('div');
+        div.className = 'path-item' + (selectedType === 'node' && selectedId === nid ? ' active' : '');
+        div.innerHTML = `<span>${idx === 0 ? '⚓ ' : '↳ '}${node.title}</span>`;
+        div.onclick = () => selectNode(nid);
+        pathList.appendChild(div);
+      });
+
+      // Weak suggestions
+      const weakEl = document.getElementById('weakList');
+      if (weakSuggestions.length === 0) {
+        weakEl.innerHTML = '暂无弱关联建议。弱关联不会强行连入当前主图，可一键开启独立新主题。';
+      } else {
+        weakEl.innerHTML = '';
+        weakSuggestions.forEach(w => {
+          const box = document.createElement('div');
+          box.className = 'weak-box';
+          box.innerHTML = `
+            <div style="font-weight:600;margin-bottom:4px;">${w.topic}</div>
+            <div style="color:var(--text-secondary);margin-bottom:8px;">${w.reason}</div>
+            <button class="btn btn-sm" type="button">以此开启独立新探索 →</button>
+          `;
+          box.querySelector('button').onclick = () => {
+            // Preserve current in memory/draft if needed, start fresh topic
+            startExploration(w.topic);
+          };
+          weakEl.appendChild(box);
+        });
+      }
+
+      renderGraphSvg();
+      renderListFallback();
+      renderInspector();
+    }
+
+    function renderGraphSvg() {
+      const svg = document.getElementById('graphSvg');
+      const g = activeExploration.graph;
+      svg.innerHTML = '';
+
+      const ns = 'http://www.w3.org/2000/svg';
+      const wrapper = document.createElementNS(ns, 'g');
+      wrapper.setAttribute('transform', `scale(${viewScale})`);
+      svg.appendChild(wrapper);
+
+      // Edges
+      g.edges.forEach(edge => {
+        const from = g.nodes.find(n => n.id === edge.from);
+        const to = g.nodes.find(n => n.id === edge.to);
+        if (!from || !to) return;
+        const isSel = selectedType === 'edge' && selectedId === edge.id;
+        const x1 = from.x + 95, y1 = from.y;
+        const x2 = to.x - 95, y2 = to.y;
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+
+        const group = document.createElementNS(ns, 'g');
+        group.setAttribute('class', 'graph-edge-hit');
+        group.onclick = () => selectEdge(edge.id);
+
+        const line = document.createElementNS(ns, 'line');
+        line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+        line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+        line.setAttribute('stroke', isSel ? '#0F766E' : '#94A3B8');
+        line.setAttribute('stroke-width', isSel ? '3' : '1.8');
+        group.appendChild(line);
+
+        const pill = document.createElementNS(ns, 'rect');
+        pill.setAttribute('x', mx - 34); pill.setAttribute('y', my - 11);
+        pill.setAttribute('width', 68); pill.setAttribute('height', 22);
+        pill.setAttribute('rx', 11);
+        pill.setAttribute('fill', isSel ? '#0F766E' : '#FFFFFF');
+        pill.setAttribute('stroke', isSel ? '#0F766E' : '#CBD5E1');
+        group.appendChild(pill);
+
+        const txt = document.createElementNS(ns, 'text');
+        txt.setAttribute('x', mx); txt.setAttribute('y', my + 4);
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('font-size', '11');
+        txt.setAttribute('fill', isSel ? '#FFFFFF' : '#334155');
+        txt.textContent = RELATION_LABEL[edge.relation] || edge.relation;
+        group.appendChild(txt);
+
+        wrapper.appendChild(group);
+      });
+
+      // Nodes
+      g.nodes.forEach(node => {
+        const isRoot = node.id === g.rootId;
+        const isSel = selectedType === 'node' && selectedId === node.id;
+        const isVisited = activeExploration.visitedNodeIds.includes(node.id);
+
+        const group = document.createElementNS(ns, 'g');
+        group.setAttribute('class', 'graph-node');
+        group.setAttribute('transform', `translate(${node.x - 95}, ${node.y - 34})`);
+        group.onclick = () => selectNode(node.id);
+
+        const rect = document.createElementNS(ns, 'rect');
+        rect.setAttribute('width', 190);
+        rect.setAttribute('height', 68);
+        rect.setAttribute('rx', 10);
+        rect.setAttribute('fill', isVisited ? '#F4FAF8' : '#FFFFFF');
+        rect.setAttribute('stroke', isSel ? '#0F766E' : (isRoot ? '#0F766E' : '#CBD5E1'));
+        rect.setAttribute('stroke-width', isSel || isRoot ? '2.4' : '1.2');
+        group.appendChild(rect);
+
+        const meta = document.createElementNS(ns, 'text');
+        meta.setAttribute('x', 10); meta.setAttribute('y', 18);
+        meta.setAttribute('font-size', '10');
+        meta.setAttribute('fill', '#0F766E');
+        meta.textContent = `${isRoot ? '⚓ 根问题' : node.type.toUpperCase()} · ${isVisited ? '已读' : '未读'}`;
+        group.appendChild(meta);
+
+        const title = document.createElementNS(ns, 'text');
+        title.setAttribute('x', 10); title.setAttribute('y', 38);
+        title.setAttribute('font-size', '12');
+        title.setAttribute('font-weight', '600');
+        title.setAttribute('fill', '#1A1D21');
+        title.textContent = node.title.length > 13 ? node.title.slice(0, 13) + '…' : node.title;
+        group.appendChild(title);
+
+        const domain = document.createElementNS(ns, 'text');
+        domain.setAttribute('x', 10); domain.setAttribute('y', 56);
+        domain.setAttribute('font-size', '10');
+        domain.setAttribute('fill', '#64748B');
+        domain.textContent = (node.domains || []).join(' / ');
+        group.appendChild(domain);
+
+        wrapper.appendChild(group);
+      });
+    }
+
+    function renderListFallback() {
+      const box = document.getElementById('graphListFallback');
+      box.classList.toggle('hidden', !listMode);
+      document.getElementById('graphSvg').classList.toggle('hidden', listMode);
+      if (!listMode) return;
+      const g = activeExploration.graph;
+      box.innerHTML = `<div class="panel-title">列表阅读模式（无障碍/小屏辅助）</div>`;
+      g.nodes.forEach(n => {
+        const div = document.createElement('div');
+        div.className = 'source-item';
+        div.style.cursor = 'pointer';
+        div.innerHTML = `<strong>${n.title}</strong><div style="color:var(--text-secondary);margin-top:4px;">${n.summary}</div>`;
+        div.onclick = () => selectNode(n.id);
+        box.appendChild(div);
+      });
+    }
+
+    function selectNode(nodeId) {
+      selectedType = 'node';
+      selectedId = nodeId;
+      activeExploration.activeNodeId = nodeId;
+      if (!activeExploration.visitedNodeIds.includes(nodeId)) {
+        activeExploration.visitedNodeIds.push(nodeId);
+      }
+      if (activeExploration.pathNodeIds[activeExploration.pathNodeIds.length - 1] !== nodeId) {
+        activeExploration.pathNodeIds.push(nodeId);
+      }
+      renderWorkbench();
+    }
+
+    function selectEdge(edgeId) {
+      selectedType = 'edge';
+      selectedId = edgeId;
+      renderWorkbench();
+    }
+
+    function expandNode(nodeId, direction) {
+      const apiMode = document.getElementById('apiMode').value;
+      const label = direction === 'lateral' ? '横向跨领域拓展' : '纵向原理深入';
+      if (apiMode === 'no_new') {
+        setStatus(`模拟状态 [NO_NEW_KNOWLEDGE]：${label}暂未找到有价值的新关联，已完整保留原图。`);
+        return;
+      }
+      if (apiMode === 'timeout') {
+        setStatus(`模拟状态 [TIMEOUT]：${label}请求超时，已有节点与关系未受损。`, () => expandNode(nodeId, direction));
+        return;
+      }
+      if (apiMode === 'rate_limit') {
+        setStatus(`模拟状态 [RATE_LIMITED]：接口调用额度受限，可继续阅读当前图谱。`);
+        return;
+      }
+
+      const patch = getMockExpandPatch(nodeId, direction);
+      const g = activeExploration.graph;
+      let addedNodes = 0, reusedNodes = 0, addedEdges = 0;
+
+      patch.nodes.forEach(n => {
+        if (g.nodes.some(ex => ex.id === n.id)) {
+          reusedNodes++;
+        } else {
+          g.nodes.push(n);
+          addedNodes++;
+        }
+      });
+      patch.edges.forEach(e => {
+        if (!g.edges.some(ex => ex.id === e.id)) {
+          g.edges.push(e);
+          addedEdges++;
+        }
+      });
+      patch.sources.forEach(s => {
+        if (!g.sources.some(ex => ex.id === s.id)) g.sources.push(s);
+      });
+      (patch.weakSuggestions || []).forEach(w => {
+        if (!weakSuggestions.some(ex => ex.topic === w.topic)) weakSuggestions.push(w);
+      });
+
+      activeExploration.updatedAt = new Date().toISOString();
+      renderWorkbench();
+      setStatus(`${label}完成：新增 ${addedNodes} 个节点、${addedEdges} 条关系（复用 ${reusedNodes} 个已有节点，旧图已保留）`);
+    }
+
+    function renderInspector() {
+      const panel = document.getElementById('inspectorPanel');
+      const g = activeExploration.graph;
+
+      if (selectedType === 'edge') {
+        const edge = g.edges.find(e => e.id === selectedId);
+        if (!edge) return;
+        const from = g.nodes.find(n => n.id === edge.from);
+        const to = g.nodes.find(n => n.id === edge.to);
+        const st = STATE_META[edge.state] || STATE_META.limited;
+        const srcs = g.sources.filter(s => edge.sourceIds.includes(s.id));
+
+        panel.innerHTML = `
+          <div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <span class="badge badge-domain">Connection 关系：${RELATION_LABEL[edge.relation]}</span>
+              <span class="badge ${st.cls}">${st.label}</span>
+            </div>
+            <h3 style="margin:0 0 6px;font-size:16px;">${from?.title} → ${to?.title}</h3>
+          </div>
+          <div class="detail-box">
+            <strong>1. 与父节点的直接联系（parentReason）</strong>
+            <p style="margin:4px 0 10px;">${edge.parentReason}</p>
+            <strong>2. 如何帮助理解原始主题（rootReason）</strong>
+            <p style="margin:4px 0 10px;">${edge.rootReason}</p>
+            <strong>3. 本次新增认知（novelty）</strong>
+            <p style="margin:4px 0 0;">${edge.novelty}</p>
+          </div>
+          <div>
+            <div class="panel-title">支撑来源（${srcs.length}）</div>
+            ${srcs.map(renderSourceHtml).join('') || '<div style="font-size:12px;color:var(--text-muted);">暂无直接来源，标注为待验证联系</div>'}
+          </div>
+          <button class="btn btn-sm" type="button" onclick="selectNode('${edge.to}')">查看目标节点详情 →</button>
+        `;
+        return;
+      }
+
+      const node = g.nodes.find(n => n.id === selectedId);
+      if (!node) return;
+      const st = STATE_META[node.state] || STATE_META.limited;
+      const srcs = g.sources.filter(s => node.sourceIds.includes(s.id));
+      const incomingEdge = g.edges.find(e => e.to === node.id);
+
+      panel.innerHTML = `
+        <div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <span class="badge ${st.cls}">${st.label}</span>
+            ${(node.domains || []).map(d => `<span class="badge badge-domain">${d}</span>`).join('')}
+          </div>
+          <h3 style="margin:0 0 6px;font-size:17px;">${node.title}</h3>
+          <p style="margin:0;font-size:14px;color:var(--text-secondary);">${node.summary}</p>
+        </div>
+
+        ${incomingEdge ? `
+          <div class="detail-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <strong>与原始主题的联系</strong>
+              <button class="btn btn-sm" type="button" onclick="selectEdge('${incomingEdge.id}')">看完整边解释</button>
+            </div>
+            <div style="color:var(--text-secondary);">${incomingEdge.rootReason}</div>
+          </div>
+        ` : ''}
+
+        ${node.blindSpot ? `
+          <div class="blindspot-box">
+            <strong>⚠ 认知盲区 / 关键条件提示</strong>
+            <p style="margin:4px 0 8px;">${node.blindSpot}</p>
+            <button class="btn btn-sm" type="button" onclick="expandNode('${node.id}', 'vertical')">沿此盲区深入检索</button>
+          </div>
+        ` : ''}
+
+        <div>
+          <div class="panel-title">按需动态扩展（点击后才发请求）</div>
+          <div class="expand-actions">
+            <button class="btn btn-primary btn-sm" type="button" onclick="expandNode('${node.id}', 'lateral')">⇄ 横向跨领域拓展</button>
+            <button class="btn btn-sm" type="button" onclick="expandNode('${node.id}', 'vertical')">↓ 纵向机制深入</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel-title">证据与原文来源（${srcs.length}）</div>
+          ${srcs.map(renderSourceHtml).join('') || '<div style="font-size:12px;color:var(--text-muted);">当前节点依据有限，未匹配到独立原文。</div>'}
+        </div>
+      `;
+    }
+
+    function renderSourceHtml(src) {
+      return `
+        <div class="source-item">
+          <a class="source-link" href="${src.url}" target="_blank" rel="noopener"><strong>↗ ${src.title}</strong></a>
+          <div style="color:var(--text-muted);margin:3px 0;">
+            ${src.author || '作者信息未提供'} · <strong>${ACCESS_LABEL[src.access]}</strong>
+          </div>
+          ${src.snippet ? `<div style="color:var(--text-secondary);">${src.snippet}</div>` : ''}
+        </div>
+      `;
+    }
+
+    // Star eligibility & Recap modal
+    function openRecapModal() {
+      if (!activeExploration) return;
+      const g = activeExploration.graph;
+      const nonRootVisited = activeExploration.visitedNodeIds.filter(id => id !== g.rootId);
+      const validEdges = g.edges.filter(e => e.rootReason && e.novelty);
+
+      const modal = document.getElementById('recapModal');
+      const box = document.getElementById('recapModalContent');
+
+      if (nonRootVisited.length < 1 || validEdges.length < 1) {
+        box.innerHTML = `
+          <h2>尚未满足点亮星星的最小条件</h2>
+          <p style="font-size:14px;color:var(--text-secondary);">知脉的星星只记录有实质收获的探索，而非机械点击：</p>
+          <ul style="font-size:14px;padding-left:20px;">
+            <li>${nonRootVisited.length >= 1 ? '✅' : '⬜'} 至少实际打开 1 个非根有效知识节点（当前：${nonRootVisited.length}）</li>
+            <li>${validEdges.length >= 1 ? '✅' : '⬜'} 至少包含 1 条可解释原题价值的探索关系（当前：${validEdges.length}）</li>
+          </ul>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+            <button class="btn btn-primary" type="button" onclick="closeRecapModal()">继续探索</button>
+          </div>
+        `;
+        modal.classList.add('open');
+        return;
+      }
+
+      const visitedNodes = g.nodes.filter(n => activeExploration.visitedNodeIds.includes(n.id));
+      const rootNode = g.nodes.find(n => n.id === g.rootId);
+      const visitedSourceIds = [...new Set(visitedNodes.flatMap(n => n.sourceIds))];
+      const isAlreadyStarred = Boolean(persisted.stars['star_' + activeExploration.id]);
+
+      const recapSummary = `本次围绕「${rootNode.title}」共阅读 ${visitedNodes.length} 个已访问节点（不含未打开节点），新增理解涵盖：${visitedNodes.filter(n => n.id !== g.rootId).map(n => n.title).join('、')}。`;
+
+      box.innerHTML = `
+        <h2>探索回归总结（仅基于已访问内容）</h2>
+        <div class="detail-box" style="margin-bottom:12px;">
+          <strong>原始主题：</strong>${rootNode.title}
+          <p style="margin:8px 0 0;">${recapSummary}</p>
+        </div>
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">
+          <strong>引用来源数：</strong>${visitedSourceIds.length} 条（摘要级标注已保留）<br/>
+          <strong>仍待核实问题：</strong>是否在不同规模团队中具备一致效果？<br/>
+          ${isAlreadyStarred ? '<span style="color:var(--accent-primary);font-weight:600;">提示：本次探索已点亮过星星，重复保存将更新原记录，星星总数保持不变。</span>' : ''}
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn" type="button" onclick="closeRecapModal()">取消</button>
+          <button class="btn btn-primary" type="button" id="confirmSaveStarBtn">
+            ${isAlreadyStarred ? '更新保存记录' : '确认保存并点亮一颗星 ★'}
+          </button>
+        </div>
+      `;
+
+      box.querySelector('#confirmSaveStarBtn').onclick = () => {
+        const now = new Date().toISOString();
+        activeExploration.status = 'completed';
+        activeExploration.updatedAt = now;
+        activeExploration.completion = {
+          summary: recapSummary,
+          sourceIds: visitedSourceIds,
+          savedAt: now
+        };
+        const domains = [...new Set(visitedNodes.flatMap(n => n.domains || []))].slice(0, 3);
+        const starId = 'star_' + activeExploration.id;
+
+        persisted.explorations[activeExploration.id] = JSON.parse(JSON.stringify(activeExploration));
+        persisted.stars[starId] = {
+          id: starId,
+          explorationId: activeExploration.id,
+          title: rootNode.title,
+          domains,
+          summary: recapSummary,
+          savedAt: now
+        };
+        savePersisted();
+
+        box.innerHTML = `
+          <div class="star-burst">
+            <div class="star-burst-icon">★</div>
+            <h2>${isAlreadyStarred ? '已更新该颗星的探索记录' : '已点亮一颗新的知识星星'}</h2>
+            <p style="color:var(--text-secondary);font-size:14px;">「${rootNode.title}」已保存到当前浏览器，刷新后随时可从我的星空恢复继续探索。</p>
+            <div style="display:flex;justify-content:center;gap:10px;margin-top:16px;">
+              <button class="btn" type="button" onclick="closeRecapModal()">留在工作台</button>
+              <button class="btn btn-primary" type="button" onclick="closeRecapModal(); switchPage('universe');">前往我的星空 →</button>
+            </div>
+          </div>
+        `;
+      };
+      modal.classList.add('open');
+    }
+
+    function closeRecapModal() {
+      document.getElementById('recapModal').classList.remove('open');
+    }
+
+    // Universe rendering
+    function renderUniverse() {
+      const stars = Object.values(persisted.stars).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+      const skyBox = document.getElementById('skyCanvasBox');
+      const histWrap = document.getElementById('universeHistoryWrap');
+      document.getElementById('universeStats').textContent = `已完成保存：${stars.length} 颗星`;
+
+      if (stars.length === 0) {
+        skyBox.innerHTML = `
+          <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;">
+            <div style="font-size:32px;opacity:0.4;margin-bottom:8px;">✦</div>
+            <div style="font-size:16px;font-weight:600;margin-bottom:6px;">你的知识星空尚待点亮</div>
+            <div style="font-size:13px;color:var(--sky-text-secondary);margin-bottom:14px;">完成一次探索并确认保存后，星星会真实记录在这里（绝不展示虚假历史）。</div>
+            <button class="btn btn-primary" type="button" onclick="switchPage('discover')">开启第一次探索</button>
+          </div>
+        `;
+        histWrap.innerHTML = '';
+        return;
+      }
+
+      // Deterministic 2D SVG Starfield
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 900 300');
+      svg.setAttribute('width', '100%');
+      svg.setAttribute('height', '100%');
+
+      stars.forEach((star, i) => {
+        const hash = [...star.explorationId].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+        const cx = 110 + ((hash * 37 + i * 160) % 680);
+        const cy = 60 + ((hash * 53 + i * 71) % 180);
+
+        const g = document.createElementNS(ns, 'g');
+        g.style.cursor = 'pointer';
+        g.onclick = () => openSavedExploration(star.explorationId);
+
+        const glow = document.createElementNS(ns, 'circle');
+        glow.setAttribute('cx', cx); glow.setAttribute('cy', cy); glow.setAttribute('r', 16);
+        glow.setAttribute('fill', 'rgba(245, 196, 81, 0.22)');
+        g.appendChild(glow);
+
+        const dot = document.createElementNS(ns, 'circle');
+        dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('r', 6);
+        dot.setAttribute('fill', '#F5C451');
+        g.appendChild(dot);
+
+        const label = document.createElementNS(ns, 'text');
+        label.setAttribute('x', cx); label.setAttribute('y', cy + 28);
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('font-size', '12');
+        label.setAttribute('fill', '#F3F5FA');
+        label.textContent = star.title.length > 14 ? star.title.slice(0, 14) + '…' : star.title;
+        g.appendChild(label);
+
+        svg.appendChild(g);
+      });
+      skyBox.innerHTML = '';
+      skyBox.appendChild(svg);
+
+      histWrap.innerHTML = `<div class="history-grid"></div>`;
+      const grid = histWrap.firstChild;
+      stars.forEach(star => {
+        const card = document.createElement('div');
+        card.className = 'star-card';
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:15px;">★ ${star.title}</strong>
+            <span style="font-size:11px;color:var(--sky-text-secondary);">${new Date(star.savedAt).toLocaleString('zh-CN')}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${(star.domains || []).map(d => `<span class="badge" style="background:rgba(255,255,255,0.1);color:#E2E8F0;">${d}</span>`).join('')}
+          </div>
+          <div style="font-size:13px;color:var(--sky-text-secondary);">${star.summary || ''}</div>
+          <div style="margin-top:6px;">
+            <button class="btn btn-sm btn-primary" type="button">重新打开图谱继续探索 →</button>
+          </div>
+        `;
+        card.querySelector('button').onclick = () => openSavedExploration(star.explorationId);
+        grid.appendChild(card);
+      });
+    }
+
+    // Event bindings
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.onclick = () => switchPage(btn.dataset.page);
+    });
+    document.getElementById('brandHome').onclick = () => switchPage('discover');
+    document.getElementById('navStarPill').onclick = () => switchPage('universe');
+    document.getElementById('backDiscoverBtn').onclick = () => switchPage('discover');
+    document.getElementById('focusRootBtn').onclick = () => {
+      if (activeExploration) selectNode(activeExploration.graph.rootId);
+    };
+    document.getElementById('rootAnchorClick').onclick = () => {
+      if (activeExploration) selectNode(activeExploration.graph.rootId);
+    };
+    document.getElementById('newTopicBtn').onclick = () => {
+      const t = prompt('输入新的独立主题（旧探索不会被覆盖）：', '远程办公对长期职业成长有何影响？');
+      if (t && t.trim()) startExploration(t.trim());
+    };
+    document.getElementById('saveExploreBtn').onclick = openRecapModal;
+    document.getElementById('zoomInBtn').onclick = () => { viewScale = Math.min(1.5, viewScale + 0.15); renderGraphSvg(); };
+    document.getElementById('zoomOutBtn').onclick = () => { viewScale = Math.max(0.65, viewScale - 0.15); renderGraphSvg(); };
+    document.getElementById('resetViewBtn').onclick = () => { viewScale = 1; renderGraphSvg(); };
+    document.getElementById('toggleListModeBtn').onclick = () => { listMode = !listMode; renderListFallback(); };
+
+    document.getElementById('discoverSearchForm').onsubmit = (e) => {
+      e.preventDefault();
+      const val = document.getElementById('discoverSearchInput').value.trim();
+      if (!val) {
+        document.getElementById('searchError').textContent = '请输入想探索的问题或关键词，不能提交空白内容。';
+        return;
+      }
+      startExploration(val);
+    };
+
+    document.getElementById('toggleMobileBtn').onclick = () => {
+      document.getElementById('appFrame').classList.toggle('mobile-sim');
+    };
+    document.getElementById('resetStorageBtn').onclick = () => {
+      localStorage.removeItem(STORAGE_KEY);
+      persisted = { explorations: {}, stars: {} };
+      updateStarCount();
+      if (currentPage === 'universe') renderUniverse();
+      setStatus('已清空演示用本地星空记录');
+    };
+
+    // Init
+    renderDiscover();
+    updateStarCount();
+  </script>
+</body>
+</html>
