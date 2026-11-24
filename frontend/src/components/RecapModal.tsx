@@ -108,6 +108,11 @@ export function RecapModal({
                 {eligibility.meaningfulEdgeCount}）
               </li>
             </ul>
+            {exploration.generation === 'sources' && eligibility.meaningfulEdgeCount === 0 && (
+              <div className="blindspot-card" style={{ marginBottom: 16 }}>
+                提示：当前为搜索资料回退图，初始资料边未计入新增认知；请先对任一节点执行一次有效扩展或重新生成方向后再点亮星星。
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button type="button" className="btn btn-primary" onClick={onClose}>
                 继续探索

@@ -217,10 +217,11 @@ export function buildRecapRequest(exploration: Exploration): RecapExplorationReq
   const rootNode = exploration.graph.nodes.find((n) => n.id === exploration.graph.rootId);
   const visitedNodes = exploration.graph.nodes
     .filter((n) => visitedSet.has(n.id))
+    .slice(0, 25)
     .map((n) => ({
       id: n.id,
       title: n.title,
-      summary: n.summary,
+      summary: n.summary.slice(0, 200),
       sourceIds: n.sourceIds,
     }));
 

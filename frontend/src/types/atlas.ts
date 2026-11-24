@@ -82,6 +82,7 @@ export interface Exploration {
   visitedNodeIds: string[];
   pathNodeIds: string[];
   weakSuggestions: WeakSuggestion[];
+  generation?: 'ai' | 'sources';
   status: 'in_progress' | 'completed';
   createdAt: string;
   updatedAt: string;
@@ -167,7 +168,7 @@ export interface StartExplorationResponseData {
   overview: string;
   meta: {
     retrievedAt: string;
-    sourceCoverage: 'summary' | 'mixed' | 'full';
+    sourceCoverage: 'summary' | 'mixed' | 'full' | 'metadata';
     generation?: 'ai' | 'sources';
   };
   isMock?: boolean;

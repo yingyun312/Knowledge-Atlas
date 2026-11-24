@@ -68,8 +68,8 @@
 - **响应 `data`**：
   - `graph`: `Graph`（`rootId`, `nodes`, `edges`, `sources`）
   - `overview`: 简短初始背景说明（1–3 句）
-  - `meta`: `{ retrievedAt, sourceCoverage: 'summary' | 'mixed' | 'full', generation?: 'ai' | 'sources' }`
-  - 初版返回 1–3 个分支。`generation: 'sources'` 表示分支来自搜索摘要，边的 `novelty` 为空，不计入新增认知。
+  - `meta`: `{ retrievedAt, sourceCoverage: 'summary' | 'mixed' | 'full' | 'metadata', generation?: 'ai' | 'sources' }`
+  - 初版返回 1–3 个分支。`generation: 'sources'` 表示分支来自搜索摘要回退，边的 `novelty` 为空，不计入新增认知。
 
 ### 2.4 `POST /api/explorations/expand`
 对当前选中节点进行按需扩展（横向跨领域 / 纵向机制深入 / 沿盲区探索），返回**增量补丁**（不重建整张图）。
@@ -124,13 +124,16 @@
 
 ---
 
-## 3. 需成员 A 在 11/26 契约冻结前确认的 8 项细节
+## 3. 11/24 对账进展与 11/26 契约冻结待确认项
 
-1. **`NO_NEW_KNOWLEDGE` 表达方式**：采用 `ok: true` + `data.status = "no_new_knowledge"` 还是 `ok: false` + `error.code = "NO_NEW_KNOWLEDGE"`？（B 倾向 `ok: true` + `data.status = "no_new_knowledge"`，因为“没找到新增知识”属于正常业务结果而非服务故障，便于同时附带 `weakSuggestions`。）
-2. **知乎 API 真实来源字段**：实际接口是否返回 `author`、发布时间、内容类型（回答/文章/问题）、`access` 级别（多为 `summary` 还是有 `full`）？是否需要 `available?: boolean` 标记失效链接？
-3. **`expand` 方向枚举**：首版统一支持 `'lateral' | 'vertical' | 'blindspot'` 还是 `'lateral' | 'vertical'` 加可选 `focusHint`？
-4. **请求体长度上限**：`existingNodes` 与 `visitedNodes` 传给后端时，A 侧 Pydantic 校验的最大节点数与单条摘要截断长度是多少？
-5. **超时阈值建议**：前端 `fetch` 超时应设为多少秒（建议 `start` / `expand` 25–30s，`recap` 20s，`discover` 10s）？
-6. **热榜降级策略**：热榜不可用时，A 是否在 `GET /api/discover` 内自动回落到经许可的预审真实来源卡片并返回 `mode: "curated"`？
-7. **部署跨域与路径**：前后端采用同源反代 `/api/*` 还是独立域名 + CORS 白名单？
-8. **开发期 Mock 对齐**：请 A 复核 `contracts/mocks/*.mock.json` 字段结构，确认无异议后即可作为 11/27 双方并行开发与联调基线。
+### 已达成一致（11/24 A/B 同步确认）
+1. **`NO_NEW_KNOWLEDGE` 表达方式**：采用正常业务响应 `ok: true` + `data.status = "no_new_knowledge"`，并可携带 `weakSuggestions` 与 `message`。
+2. **`expand` 统一入口**：横向（`lateral`）、纵向（`vertical`）、盲区（`blindspot`）共用 `POST /api/explorations/expand`（可选附带 `focusHint`）。
+3. **初始图谱资料回退模式**：`start` 响应通过 `meta.generation?: 'ai' | 'sources'` 显式标注；`'sources'` 回退分支的边 `novelty` 置空，不计入点星增量条件。
+4. **`sourceCoverage` 补齐 `'metadata'`**：覆盖纯元信息来源（无正文/摘要）场景；`Source.access` 为 `'summary' | 'full' | 'metadata'`，`author` 缺失时置 `null`。
+
+### 待 11/26 最终冻结前确认的 4 项
+1. **请求体长度上限**：B 侧已防御性限制 `existingNodes` / `visitedNodes` 最多 25 条、单条 `summary` 截断 200 字，请 A 确认 Pydantic 上限是否一致。
+2. **语义去重与稳定 ID 策略**：`expand` 阶段的跨分支节点复用策略（A 指出不能仅靠标题哈希，需结合上下文）；前端按 `Node.id` 稳定复用并保留旧坐标。
+3. **超时与限流参数**：当前后端搜索 9s + 模型 12s，前端 `start` / `expand` 超时设为 30s、`recap` 20s、`discover` 10s；请 A 结合 `expand` 实测确认是否需微调。
+4. **公网部署方案与跨域**：确认后端 FastAPI 最终托管方式（同源 `/api` 反代或独立域名 + CORS 白名单），以及上线前移除开发期 `/api/search` 调试口。

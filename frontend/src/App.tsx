@@ -101,6 +101,7 @@ export function App() {
       visitedNodeIds: [graph.rootId],
       pathNodeIds: [graph.rootId],
       weakSuggestions: [],
+      generation: res.data.meta.generation,
       status: 'in_progress',
       createdAt: now,
       updatedAt: now,
@@ -148,11 +149,21 @@ export function App() {
   const startErrorNotice = startError && (
     <div className="search-error" role="alert">
       <span>{startError.message}</span>
-      {startError.retry && (
-        <button type="button" className="btn btn-sm" onClick={startError.retry}>
-          重试
+      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+        {startError.retry && (
+          <button type="button" className="btn btn-sm" onClick={startError.retry}>
+            重试
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => setStartError(null)}
+          aria-label="关闭错误提示"
+        >
+          关闭
         </button>
-      )}
+      </div>
     </div>
   );
 
@@ -264,7 +275,9 @@ export function App() {
         />
       )}
 
-      {page === 'explore' && startErrorNotice}
+      {page === 'explore' && startErrorNotice && (
+        <div className="wb-error-banner">{startErrorNotice}</div>
+      )}
       {page === 'explore' && (
         <ExplorePage
           exploration={activeExploration}

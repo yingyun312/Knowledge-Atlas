@@ -180,4 +180,38 @@ describe('graphEngine & star invariants', () => {
     expect(star1.id).toBe(`star_${exp.id}`);
     expect(star2.id).toBe(star1.id);
   });
+
+  it('blocks star eligibility for sources-fallback graphs with empty edge novelty', () => {
+    const base = makeSampleExploration();
+    const fallbackExp: Exploration = {
+      ...base,
+      generation: 'sources',
+      visitedNodeIds: ['n_root', 'n_a'],
+      graph: {
+        ...base.graph,
+        edges: base.graph.edges.map((e) => ({ ...e, novelty: '' })),
+      },
+    };
+    const res = evaluateStarEligibility(fallbackExp);
+    expect(res.eligible).toBe(false);
+    expect(res.meaningfulEdgeCount).toBe(0);
+  });
+
+  it('caps recap visitedNodes summaries to 200 characters', () => {
+    const base = makeSampleExploration();
+    const longSummary = '长'.repeat(260);
+    const exp: Exploration = {
+      ...base,
+      visitedNodeIds: ['n_root', 'n_a'],
+      graph: {
+        ...base.graph,
+        nodes: base.graph.nodes.map((n) =>
+          n.id === 'n_a' ? { ...n, summary: longSummary } : n,
+        ),
+      },
+    };
+    const req = buildRecapRequest(exp);
+    const nodeA = req.visitedNodes.find((n) => n.id === 'n_a');
+    expect(nodeA?.summary.length).toBe(200);
+  });
 });

@@ -164,10 +164,10 @@ function WorkbenchInner({
         direction,
         focusHint: focusHint ?? null,
         pathNodeIds: exploration.pathNodeIds,
-        existingNodes: exploration.graph.nodes.map((n) => ({
+        existingNodes: exploration.graph.nodes.slice(0, 25).map((n) => ({
           id: n.id,
           title: n.title,
-          summary: n.summary,
+          summary: n.summary.slice(0, 200),
           sourceIds: n.sourceIds,
         })),
         existingSourceIds: exploration.graph.sources.map((s) => s.id),
@@ -332,6 +332,15 @@ function WorkbenchInner({
           </button>
         </div>
       </div>
+
+      {exploration.generation === 'sources' && (
+        <div className="wb-fallback-banner" role="status">
+          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+          <span>
+            当前为知乎搜索资料直出模式（AI 方向整理暂不可用）：以下分支均来自真实搜索摘要，可先阅读原文，或选中节点后点击扩展继续深入。
+          </span>
+        </div>
+      )}
 
       {/* Main 3-column Body */}
       <div className="wb-main">

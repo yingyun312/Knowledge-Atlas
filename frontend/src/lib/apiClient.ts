@@ -61,8 +61,25 @@ async function fetchJson<T>(
       signal: controller.signal,
     });
 
-    const json = (await res.json()) as ApiResponse<T>;
-    if (!res.ok && json.ok !== false) {
+    let json: Partial<ApiResponse<T>> | null = null;
+    try {
+      json = (await res.json()) as ApiResponse<T>;
+    } catch {
+      json = null;
+    }
+
+    if (res.status === 404 && (!json || json.ok !== false)) {
+      return {
+        ok: false,
+        error: {
+          code: 'UPSTREAM_UNAVAILABLE',
+          message: '该后端接口暂未上线或路径未配置 (404)，可切换顶部 Mock 模式继续验证交互。',
+          retryable: false,
+        },
+      };
+    }
+
+    if (!res.ok && (!json || json.ok !== false)) {
       return {
         ok: false,
         error: {
@@ -72,7 +89,19 @@ async function fetchJson<T>(
         },
       };
     }
-    return json;
+
+    if (!json || typeof json.ok !== 'boolean') {
+      return {
+        ok: false,
+        error: {
+          code: 'UPSTREAM_UNAVAILABLE',
+          message: '后端返回了非预期响应格式，已有图谱已保留。',
+          retryable: true,
+        },
+      };
+    }
+
+    return json as ApiResponse<T>;
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       return {

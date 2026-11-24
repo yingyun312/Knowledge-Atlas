@@ -372,6 +372,26 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 }
 
 /* Explore Workbench */
+.wb-error-banner {
+  padding: 8px 16px 0;
+  background: var(--bg-canvas);
+}
+
+.wb-error-banner .search-error {
+  margin-top: 0;
+}
+
+.wb-fallback-banner {
+  background: #FFFBEB;
+  border-bottom: 1px solid #FDE68A;
+  color: #92400E;
+  padding: 7px 16px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .workbench {
   flex: 1;
   display: flex;
