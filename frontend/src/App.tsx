@@ -1,0 +1,276 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Compass, Network, Sparkles } from 'lucide-react';
+import type {
+  DiscoverCard,
+  Exploration,
+  SimulatedFault,
+  Star,
+} from './types/atlas';
+import {
+  apiStartExploration,
+  getApiMode,
+  getSimulatedFault,
+  setApiMode,
+  setSimulatedFault,
+  type ApiMode,
+} from './lib/apiClient';
+import { computeInitialLayout } from './lib/graphEngine';
+import {
+  clearAllStorage,
+  getExploration,
+  getUiValue,
+  listStars,
+  setUiValue,
+} from './lib/storage';
+import { DiscoverPage } from './pages/DiscoverPage';
+import { ExplorePage } from './pages/ExplorePage';
+import { UniversePage } from './pages/UniversePage';
+
+type PageTab = 'discover' | 'explore' | 'universe';
+
+export function App() {
+  const [page, setPage] = useState<PageTab>('discover');
+  const [stars, setStars] = useState<Star[]>([]);
+  const [activeExploration, setActiveExploration] = useState<Exploration | null>(null);
+  const [startingTopic, setStartingTopic] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+
+  const [mode, setModeState] = useState<ApiMode>(getApiMode());
+  const [fault, setFaultState] = useState<SimulatedFault>(getSimulatedFault());
+  const [discoverRefreshKey, setDiscoverRefreshKey] = useState(0);
+
+  const starredExplorationIds = useMemo(
+    () => new Set(stars.map((s) => s.explorationId)),
+    [stars],
+  );
+
+  // Hydrate saved stars from IndexedDB on load
+  useEffect(() => {
+    void (async () => {
+      const loadedStars = await listStars();
+      setStars(loadedStars);
+    })();
+  }, []);
+
+  const navigateTo = async (next: PageTab) => {
+    if (page === 'discover' && next !== 'discover') {
+      await setUiValue('discoverScrollY', window.scrollY);
+    }
+    setPage(next);
+    if (next === 'discover') {
+      const savedY = await getUiValue<number>('discoverScrollY', 0);
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: savedY, behavior: 'instant' });
+      });
+    }
+  };
+
+  const launchExploration = async (
+    topic: string,
+    entry: 'card' | 'search' | 'weak_suggestion' | 'new_topic',
+    card?: DiscoverCard,
+  ) => {
+    setStartingTopic(true);
+    setStartError(null);
+
+    const res = await apiStartExploration({
+      topic,
+      entry,
+      seedCardId: card?.id ?? null,
+      seedSourceIds: card?.sourceIds ?? [],
+    });
+
+    setStartingTopic(false);
+
+    if (!res.ok) {
+      setStartError(res.error.message);
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const graph = res.data.graph;
+    const newExp: Exploration = {
+      id: `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      version: 1,
+      graph,
+      nodePositions: computeInitialLayout(graph),
+      activeNodeId: graph.rootId,
+      visitedNodeIds: [graph.rootId],
+      pathNodeIds: [graph.rootId],
+      weakSuggestions: [],
+      status: 'in_progress',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (page === 'discover') {
+      await setUiValue('discoverScrollY', window.scrollY);
+    }
+    setActiveExploration(newExp);
+    setPage('explore');
+  };
+
+  const handleOpenSavedStar = async (explorationId: string) => {
+    const restored = await getExploration(explorationId);
+    if (!restored) return;
+    setActiveExploration(restored);
+    setPage('explore');
+  };
+
+  const handleStarSaved = async (updated: Exploration) => {
+    setActiveExploration(updated);
+    const refreshed = await listStars();
+    setStars(refreshed);
+  };
+
+  const handleModeChange = (nextMode: ApiMode) => {
+    setApiMode(nextMode);
+    setModeState(nextMode);
+    setStartError(null);
+    setDiscoverRefreshKey((k) => k + 1);
+  };
+
+  const handleFaultChange = (nextFault: SimulatedFault) => {
+    setSimulatedFault(nextFault);
+    setFaultState(nextFault);
+  };
+
+  const handleResetLocal = async () => {
+    await clearAllStorage();
+    setStars([]);
+    setActiveExploration(null);
+    setPage('discover');
+  };
+
+  return (
+    <div className="app-shell">
+      {/* Transparent Data-Source & QA Strip */}
+      <div className="mode-strip">
+        <div className="mode-strip-left">
+          <span>
+            数据接入模式：
+            <strong style={{ color: mode === 'mock' ? '#FCD34D' : '#6EE7B7', marginLeft: 4 }}>
+              {mode === 'mock' ? 'Mock 联调模式（非真实知乎 API）' : 'Live 真实后端 API 模式'}
+            </strong>
+          </span>
+        </div>
+        <div className="mode-strip-controls">
+          <label htmlFor="apiModeSelect">接口模式</label>
+          <select
+            id="apiModeSelect"
+            className="mode-select"
+            value={mode}
+            onChange={(e) => handleModeChange(e.target.value as ApiMode)}
+          >
+            <option value="mock">Mock 联调模式</option>
+            <option value="live">Live 真实后端 (/api)</option>
+          </select>
+
+          {mode === 'mock' && (
+            <>
+              <label htmlFor="faultSelect">异常模拟</label>
+              <select
+                id="faultSelect"
+                className="mode-select"
+                value={fault}
+                onChange={(e) => handleFaultChange(e.target.value as SimulatedFault)}
+              >
+                <option value="none">正常返回</option>
+                <option value="no_new_knowledge">无新增知识</option>
+                <option value="empty_result">搜索空结果</option>
+                <option value="timeout">接口超时</option>
+                <option value="rate_limited">额度受限</option>
+                <option value="upstream_unavailable">上游不可用</option>
+              </select>
+            </>
+          )}
+
+          <button
+            type="button"
+            className="mode-select"
+            onClick={() => void handleResetLocal()}
+          >
+            清空本地星空
+          </button>
+        </div>
+      </div>
+
+      {/* Global Top Navigation (Discover / Explore / My Universe) */}
+      <header className="topnav">
+        <button
+          type="button"
+          className="brand-btn"
+          onClick={() => void navigateTo('discover')}
+        >
+          <span className="brand-mark">脉</span>
+          <span>知脉 Knowledge Atlas</span>
+        </button>
+
+        <nav className="nav-tabs" aria-label="主导航">
+          <button
+            type="button"
+            className={`nav-tab ${page === 'discover' ? 'active' : ''}`}
+            onClick={() => void navigateTo('discover')}
+          >
+            <Compass size={15} /> 发现
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${page === 'explore' ? 'active' : ''}`}
+            onClick={() => void navigateTo('explore')}
+          >
+            <Network size={15} /> 探索
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${page === 'universe' ? 'active' : ''}`}
+            onClick={() => void navigateTo('universe')}
+          >
+            <Sparkles size={15} /> 我的星空
+          </button>
+        </nav>
+
+        <button
+          type="button"
+          className="star-counter-btn"
+          onClick={() => void navigateTo('universe')}
+        >
+          ★ {stars.length} 颗星
+        </button>
+      </header>
+
+      {page === 'discover' && (
+        <DiscoverPage
+          startingTopic={startingTopic}
+          startError={startError}
+          onClearStartError={() => setStartError(null)}
+          onStartFromSearch={(topic) => void launchExploration(topic, 'search')}
+          onStartFromCard={(card) => void launchExploration(card.topic, 'card', card)}
+          refreshSignal={discoverRefreshKey}
+        />
+      )}
+
+      {page === 'explore' && (
+        <ExplorePage
+          exploration={activeExploration}
+          starredIds={starredExplorationIds}
+          onUpdateExploration={setActiveExploration}
+          onBackToDiscover={() => void navigateTo('discover')}
+          onStartNewTopic={(topic, entry) => void launchExploration(topic, entry)}
+          onStarSaved={(updated) => void handleStarSaved(updated)}
+          onGoUniverse={() => void navigateTo('universe')}
+        />
+      )}
+
+      {page === 'universe' && (
+        <UniversePage
+          stars={stars}
+          onOpenStar={(id) => void handleOpenSavedStar(id)}
+          onGoDiscover={() => void navigateTo('discover')}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
