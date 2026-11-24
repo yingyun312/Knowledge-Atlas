@@ -1,0 +1,97 @@
+"""知脉后端第一阶段：健康检查与知乎搜索底座。"""
+import asyncio
+import hashlib
+import os
+import time
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+
+import httpx
+from dotenv import load_dotenv
+from fastapi import FastAPI, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from .zhihu import SearchError, hot_list, search
+
+load_dotenv()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with httpx.AsyncClient() as client:
+        app.state.http_client = client
+        app.state.search_verified = False
+        app.state.hot_verified = False
+        app.state.hot_cache = None
+        app.state.hot_lock = asyncio.Lock()
+        yield
+
+
+app = FastAPI(title="知脉知识引擎", lifespan=lifespan)
+
+
+def error(code: str, message: str, status: int, retryable: bool = False) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"ok": False, "error": {"code": code, "message": message, "retryable": retryable}})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_request: Request, _exc: RequestValidationError):
+    return error("INVALID_INPUT", "输入无效，请检查关键词与数量。", 422)
+
+
+@app.get("/api/health")
+async def health(request: Request):
+    return {"ok": True, "data": {"status": "ok", "capabilities": {
+        "zhihuSearch": bool(getattr(request.app.state, "search_verified", False)),
+        "zhihuHot": bool(getattr(request.app.state, "hot_verified", False)), "webSearch": False,
+    }, "timestamp": datetime.now(timezone.utc).isoformat()}}
+
+
+@app.get("/api/search")
+async def search_sources(request: Request, q: str = Query(min_length=1, max_length=200), limit: int = Query(default=10, ge=1, le=10)):
+    """开发期来源检查入口；发现、生成图谱等产品 API 仍待实现。"""
+    query = q.strip()
+    if not query:
+        return error("INVALID_INPUT", "请输入非空搜索关键词。", 422)
+    try:
+        sources = await search(query, os.getenv("ZHIHU_ACCESS_SECRET", "").strip(), request.app.state.http_client, limit)
+    except SearchError as exc:
+        request.app.state.search_verified = False
+        return error(exc.code, exc.message, exc.status, exc.retryable)
+    request.app.state.search_verified = True
+    if not sources:
+        return error("EMPTY_RESULT", "没有找到可用的知乎来源，请尝试其他关键词。", 404)
+    return {"ok": True, "data": {"sources": sources}}
+
+
+@app.get("/api/discover")
+async def discover(request: Request, category: str | None = None, limit: int = Query(default=8, ge=1, le=12)):
+    if category and category.strip():
+        return error("INVALID_INPUT", "当前热榜暂不支持按分类筛选。", 422)
+    secret = os.getenv("ZHIHU_ACCESS_SECRET", "").strip()
+    secret_tag = hashlib.sha256(secret.encode()).hexdigest()
+    async with request.app.state.hot_lock:
+        cache = request.app.state.hot_cache
+        if cache and secret and cache["secret_tag"] == secret_tag and time.monotonic() - cache["at"] < 60:
+            sources, retrieved_at, mode = cache["sources"], cache["retrieved_at"], "cached"
+        else:
+            try:
+                sources = await hot_list(secret, request.app.state.http_client, 12)
+            except SearchError as exc:
+                request.app.state.hot_verified = False
+                return error(exc.code, exc.message, exc.status, exc.retryable)
+            request.app.state.hot_verified = True
+            if not sources:
+                return error("EMPTY_RESULT", "知乎热榜暂无可展示的来源。", 404)
+            retrieved_at = datetime.now(timezone.utc).isoformat()
+            request.app.state.hot_cache = {"secret_tag": secret_tag, "sources": sources, "retrieved_at": retrieved_at, "at": time.monotonic()}
+            mode = "live"
+    cards = [{"id": "card_" + source["id"], "topic": source["title"],
+              "summary": source.get("snippet", "该热点暂未提供摘要，可打开原文了解。"),
+              "category": "知乎热榜", "sourceIds": [source["id"]], "sources": [source]}
+             for source in sources[:limit]]
+    data = {"mode": mode, "cards": cards, "retrievedAt": retrieved_at}
+    if mode == "cached":
+        data["notice"] = "展示短时缓存的热榜内容。"
+    return {"ok": True, "data": data}

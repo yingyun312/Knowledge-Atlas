@@ -46,9 +46,11 @@ npm run dev
 
 浏览器打开 `http://localhost:5173`：
 - **默认 Mock 联调模式**：无需后端即可完整体验双入口、2D React Flow 图谱动态扩展、Connection 三层边解释、稳定 ID 节点复用、弱关联另开新题、认知盲区提示、回归总结确认点星、IndexedDB 刷新复开以及顶部异常模拟器（`NO_NEW_KNOWLEDGE / EMPTY_RESULT / TIMEOUT / RATE_LIMITED`）。
-- **接入成员 A 真实后端（Live 模式）**：
+- **接入成员 A 真实后端（Live 模式，尚在开发）**：
   1. 启动成员 A 的 FastAPI 服务（默认 `http://127.0.0.1:8000`）；
   2. 在界面顶栏直接切换为 **Live 真实后端 (`/api`)**，或在 `frontend/.env.local` 中设置 `VITE_API_MODE=live`（如需跨域独立域名则配置 `VITE_API_BASE_URL`）。
+
+当前后端提供健康检查、开发期来源搜索与热榜发现接口；图谱生成、扩展及总结接口尚未实现，Live 模式目前无法完成产品流程。搜索与热榜各已成功真实调用一次；现有完整流程仅为前端 Mock，不能作为完整真实知乎联调验收。
 
 运行前端单元测试与生产构建检查：
 
@@ -57,6 +59,25 @@ cd frontend
 npm test
 npm run build
 ```
+
+### 启动后端搜索底座
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp ../.env.example .env
+uvicorn app.main:app --reload
+```
+
+在 `backend/.env` 中填写 `ZHIHU_ACCESS_SECRET`，它是知乎开放平台的 Access Secret，不是看山工作台 Token。密钥仅保存在服务端，勿提交或放入前端。访问 `http://127.0.0.1:8000/api/health` 检查服务，`/api/search?q=关键词` 是开发期来源检查入口：权限就绪后才可真实调用；目前尚未接入前端。搜索摘要不代表全文。运行 `python -m pytest -q` 执行后端测试。搜索能力在本进程成功请求过知乎之后才会在健康检查中显示为可用；它不保证后续请求一定成功。
+
+`GET /api/discover` 使用官方热榜生成发现卡片，缺少摘要的来源标为 `metadata`。为减少热榜额度消耗，同一进程缓存 60 秒并在响应中标记 `cached`；分类筛选暂不支持。热榜和搜索的首次真实调用均已通过，更多主题和异常场景仍需复测。
+
+搜索和发现入口目前没有访问控制或限流，只供本机开发；公开部署前需移除调试搜索接口，并为公开接口增加适当的访问控制和限流，防止额度被滥用。本机 Python 安装依赖时若遇到证书路径缺失，可检查系统证书配置；本次在 macOS 上使用 `PIP_CERT=/etc/ssl/cert.pem pip install -r requirements.txt` 完成安装。
+
+首日状态与待确认事项见 [开发首日记录](docs/day-01-backend-notes.md)。
 
 ---
 
