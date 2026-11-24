@@ -33,7 +33,7 @@ export function App() {
   const [stars, setStars] = useState<Star[]>([]);
   const [activeExploration, setActiveExploration] = useState<Exploration | null>(null);
   const [startingTopic, setStartingTopic] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
+  const [startError, setStartError] = useState<{ message: string; retry?: () => void } | null>(null);
 
   const [mode, setModeState] = useState<ApiMode>(getApiMode());
   const [fault, setFaultState] = useState<SimulatedFault>(getSimulatedFault());
@@ -83,7 +83,10 @@ export function App() {
     setStartingTopic(false);
 
     if (!res.ok) {
-      setStartError(res.error.message);
+      setStartError({
+        message: res.error.message,
+        retry: res.error.retryable ? () => void launchExploration(topic, entry, card) : undefined,
+      });
       return;
     }
 
@@ -141,6 +144,17 @@ export function App() {
     setActiveExploration(null);
     setPage('discover');
   };
+
+  const startErrorNotice = startError && (
+    <div className="search-error" role="alert">
+      <span>{startError.message}</span>
+      {startError.retry && (
+        <button type="button" className="btn btn-sm" onClick={startError.retry}>
+          重试
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div className="app-shell">
@@ -242,7 +256,7 @@ export function App() {
       {page === 'discover' && (
         <DiscoverPage
           startingTopic={startingTopic}
-          startError={startError}
+          startError={startErrorNotice}
           onClearStartError={() => setStartError(null)}
           onStartFromSearch={(topic) => void launchExploration(topic, 'search')}
           onStartFromCard={(card) => void launchExploration(card.topic, 'card', card)}
@@ -250,6 +264,7 @@ export function App() {
         />
       )}
 
+      {page === 'explore' && startErrorNotice}
       {page === 'explore' && (
         <ExplorePage
           exploration={activeExploration}

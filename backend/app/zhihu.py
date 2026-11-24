@@ -1,4 +1,5 @@
 """知乎官方搜索适配器；上游结果只作为摘要，不推断全文或证据强度。"""
+import asyncio
 import hashlib
 import time
 from datetime import datetime, timezone
@@ -51,17 +52,20 @@ def normalize_items(items: list) -> list[dict]:
             seen_content.add(content_key)
         # URL 在知乎同一内容的跟踪参数变化时保持稳定；类型+ID 优先。
         identity = f"{content_key[0]}:{content_key[1]}" if content_key else canonical
+        author = item.get("AuthorName")
+        snippet = item.get("ContentText")
+        snippet = snippet.strip() if isinstance(snippet, str) else ""
         source = {
             "id": "src_" + hashlib.sha256(identity.encode()).hexdigest()[:24],
             "url": url,
             "title": title.strip(),
-            "author": item.get("AuthorName") or None,
+            "author": (author.strip() or None) if isinstance(author, str) else None,
             "kind": "zhihu",
-            "access": "summary",
+            "access": "summary" if snippet else "metadata",
             "retrievedAt": now,
         }
-        if isinstance(item.get("ContentText"), str) and item["ContentText"].strip():
-            source["snippet"] = item["ContentText"].strip()
+        if snippet:
+            source["snippet"] = snippet
         sources.append(source)
     return sources
 
@@ -70,11 +74,13 @@ async def _get_items(url: str, params: dict, secret: str, client: httpx.AsyncCli
     if not secret:
         raise SearchError("UPSTREAM_UNAVAILABLE", f"知乎 Access Secret 尚未配置，暂无法使用{operation}。", 503, False)
     try:
-        response = await client.get(
-            url,
-            params=params,
-            headers={"Authorization": f"Bearer {secret}", "X-Request-Timestamp": str(int(time.time())), "Content-Type": "application/json"},
-            timeout=10.0,
+        response = await asyncio.wait_for(
+            client.get(
+                url,
+                params=params,
+                headers={"Authorization": f"Bearer {secret}", "X-Request-Timestamp": str(int(time.time())), "Content-Type": "application/json"},
+            ),
+            timeout=9.0,
         )
         if response.status_code == 429:
             raise SearchError("RATE_LIMITED", f"知乎{operation}达到调用频率或额度限制，请稍后重试。", 429, True)
@@ -82,7 +88,7 @@ async def _get_items(url: str, params: dict, secret: str, client: httpx.AsyncCli
             raise SearchError("UPSTREAM_UNAVAILABLE", f"知乎{operation}鉴权失败，请检查 Access Secret 和接口权限。", 503, False)
         response.raise_for_status()
         payload = response.json()
-    except httpx.TimeoutException as exc:
+    except (asyncio.TimeoutError, httpx.TimeoutException) as exc:
         raise SearchError("TIMEOUT", f"知乎{operation}超时，请稍后重试。", 504, True) from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise SearchError("UPSTREAM_UNAVAILABLE", f"知乎{operation}暂时不可用或返回格式异常。", 502, True) from exc
@@ -123,8 +129,4 @@ async def hot_list(secret: str, client: httpx.AsyncClient, limit: int = 8) -> li
         summary = item.get("Summary")
         normalized.append({"Url": url, "Title": item.get("Title"), "ContentType": content_type,
                            "ContentID": path[1] if content_type else None, "ContentText": summary})
-    sources = normalize_items(normalized)
-    for source in sources:
-        if "snippet" not in source:
-            source["access"] = "metadata"
-    return sources
+    return normalize_items(normalized)

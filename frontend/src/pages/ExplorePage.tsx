@@ -516,12 +516,14 @@ function WorkbenchInner({
                     {selectedEdge.rootReason}
                   </p>
                 </div>
-                <div>
-                  <strong>3. 本次新增认知（增量）</strong>
-                  <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)' }}>
-                    {selectedEdge.novelty}
-                  </p>
-                </div>
+                {selectedEdge.novelty && (
+                  <div>
+                    <strong>3. 本次新增认知（增量）</strong>
+                    <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)' }}>
+                      {selectedEdge.novelty}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div>

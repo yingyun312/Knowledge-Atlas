@@ -68,7 +68,8 @@
 - **响应 `data`**：
   - `graph`: `Graph`（`rootId`, `nodes`, `edges`, `sources`）
   - `overview`: 简短初始背景说明（1–3 句）
-  - `meta`: `{ retrievedAt, sourceCoverage: 'summary' | 'mixed' | 'full' }`
+  - `meta`: `{ retrievedAt, sourceCoverage: 'summary' | 'mixed' | 'full', generation?: 'ai' | 'sources' }`
+  - 初版返回 1–3 个分支。`generation: 'sources'` 表示分支来自搜索摘要，边的 `novelty` 为空，不计入新增认知。
 
 ### 2.4 `POST /api/explorations/expand`
 对当前选中节点进行按需扩展（横向跨领域 / 纵向机制深入 / 沿盲区探索），返回**增量补丁**（不重建整张图）。

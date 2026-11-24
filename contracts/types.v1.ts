@@ -164,6 +164,7 @@ export interface StartExplorationResponseData {
   meta: {
     retrievedAt: string;
     sourceCoverage: 'summary' | 'mixed' | 'full';
+    generation?: 'ai' | 'sources';
   };
   isMock?: boolean;
 }

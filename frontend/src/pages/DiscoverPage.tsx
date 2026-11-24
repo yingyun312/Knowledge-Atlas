@@ -6,7 +6,7 @@ import { DISCOVER_MODE_LABELS, SOURCE_ACCESS_LABELS } from '../lib/labels';
 
 interface DiscoverPageProps {
   startingTopic: boolean;
-  startError: string | null;
+  startError: React.ReactNode;
   onClearStartError: () => void;
   onStartFromSearch: (topic: string) => void;
   onStartFromCard: (card: DiscoverCard) => void;
@@ -90,20 +90,7 @@ export function DiscoverPage({
         </form>
 
         {inputError && <div className="search-error">{inputError}</div>}
-        {startError && (
-          <div className="search-error">
-            <span>{startError}</span>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                if (query.trim()) onStartFromSearch(query.trim());
-              }}
-            >
-              重试
-            </button>
-          </div>
-        )}
+        {startError}
       </section>
 
       <div className="discover-meta-bar">

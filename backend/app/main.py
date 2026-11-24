@@ -1,17 +1,20 @@
-"""知脉后端第一阶段：健康检查与知乎搜索底座。"""
+"""知脉后端的 HTTP 接口。"""
 import asyncio
 import hashlib
 import os
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from typing import Literal
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
+from .graph import create_initial_graph
 from .zhihu import SearchError, hot_list, search
 
 load_dotenv()
@@ -29,6 +32,13 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="知脉知识引擎", lifespan=lifespan)
+
+
+class StartRequest(BaseModel):
+    topic: str = Field(min_length=1, max_length=200)
+    entry: Literal['card', 'search', 'weak_suggestion', 'new_topic']
+    seedCardId: str | None = Field(default=None, max_length=200)
+    seedSourceIds: list[str] = Field(default_factory=list, max_length=20)
 
 
 def error(code: str, message: str, status: int, retryable: bool = False) -> JSONResponse:
@@ -50,19 +60,27 @@ async def health(request: Request):
 
 @app.get("/api/search")
 async def search_sources(request: Request, q: str = Query(min_length=1, max_length=200), limit: int = Query(default=10, ge=1, le=10)):
-    """开发期来源检查入口；发现、生成图谱等产品 API 仍待实现。"""
+    """开发期来源检查入口。"""
     query = q.strip()
     if not query:
         return error("INVALID_INPUT", "请输入非空搜索关键词。", 422)
     try:
-        sources = await search(query, os.getenv("ZHIHU_ACCESS_SECRET", "").strip(), request.app.state.http_client, limit)
+        sources = await retrieve_sources(request, query, os.getenv("ZHIHU_ACCESS_SECRET", "").strip(), limit)
     except SearchError as exc:
-        request.app.state.search_verified = False
         return error(exc.code, exc.message, exc.status, exc.retryable)
-    request.app.state.search_verified = True
     if not sources:
         return error("EMPTY_RESULT", "没有找到可用的知乎来源，请尝试其他关键词。", 404)
     return {"ok": True, "data": {"sources": sources}}
+
+
+async def retrieve_sources(request: Request, query: str, secret: str, limit: int) -> list[dict]:
+    try:
+        sources = await search(query, secret, request.app.state.http_client, limit)
+    except SearchError:
+        request.app.state.search_verified = False
+        raise
+    request.app.state.search_verified = True
+    return sources
 
 
 @app.get("/api/discover")
@@ -95,3 +113,19 @@ async def discover(request: Request, category: str | None = None, limit: int = Q
     if mode == "cached":
         data["notice"] = "展示短时缓存的热榜内容。"
     return {"ok": True, "data": data}
+
+
+@app.post('/api/explorations/start')
+async def start_exploration(request: Request, body: StartRequest):
+    topic = body.topic.strip()
+    if not topic:
+        return error('INVALID_INPUT', '请输入非空的探索主题。', 422)
+    secret = os.getenv('ZHIHU_ACCESS_SECRET', '').strip()
+    try:
+        sources = await retrieve_sources(request, topic, secret, 6)
+        if not sources:
+            return error('EMPTY_RESULT', '没有找到可用的知乎来源，请尝试其他关键词。', 404)
+        graph = await create_initial_graph(topic, sources, secret, request.app.state.http_client)
+    except SearchError as exc:
+        return error(exc.code, exc.message, exc.status, exc.retryable)
+    return {'ok': True, 'data': graph}
