@@ -89,6 +89,7 @@
     "existingSourceIds": ["src_1", "src_2"]
   }
   ```
+- `existingNodes` 最多 25 条，单条摘要最多 200 个字符。根节点、目标节点和随请求发送的路径节点必须包含在内，优先保留这三类节点。`existingSourceIds` 最多 300 条。
 - **响应 `data`**：
   - `status`: `'expanded' | 'no_new_knowledge'`
   - `nodes`: `Node[]`（新节点，若含已有节点 ID，前端按稳定 ID 复用而不重复绘制）

@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import graph
+from app import model
 from app.main import app
 
 START = "/api/explorations/start"
@@ -24,6 +24,8 @@ SOURCE_ITEM = {
 @contextmanager
 def upstream_client(handler, monkeypatch):
     monkeypatch.setenv("ZHIHU_ACCESS_SECRET", "test-only-secret")
+    for name in ("LLM_API_BASE_URL", "LLM_API_KEY", "LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
     with TestClient(app) as client:
         upstream = httpx.AsyncClient(transport=httpx.MockTransport(handler))
         app.state.http_client = upstream
@@ -113,7 +115,7 @@ def test_model_failure_preserves_real_source_graph(response, monkeypatch):
 
 
 def test_model_timeout_returns_sources_without_retry(monkeypatch):
-    monkeypatch.setattr(graph, "MODEL_TIMEOUT", 0.02)
+    monkeypatch.setattr(model, "MODEL_TIMEOUT", 0.02)
     model_calls = 0
 
     async def handler(request):

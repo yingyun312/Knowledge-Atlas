@@ -34,7 +34,7 @@ import type {
   Star,
 } from '../types/atlas';
 import { apiExpandExploration } from '../lib/apiClient';
-import { mergeExpandPatch } from '../lib/graphEngine';
+import { buildExpandRequest, mergeExpandPatch } from '../lib/graphEngine';
 import { EVIDENCE_STATE_META, NODE_TYPE_LABELS, RELATION_LABELS } from '../lib/labels';
 import {
   ConnectionEdge,
@@ -145,7 +145,11 @@ function WorkbenchInner({
   const handleExpand = useCallback(
     async (targetNodeId: string, direction: ExpandDirection, focusHint?: string) => {
       if (!exploration || expanding) return;
-      const rootNode = exploration.graph.nodes.find((n) => n.id === exploration.graph.rootId);
+      const request = buildExpandRequest(exploration, targetNodeId, direction, focusHint);
+      if (!request) {
+        setStatusMsg('当前节点已不在图谱中，请重新选择要扩展的节点。');
+        return;
+      }
       const dirText =
         direction === 'lateral'
           ? '横向跨领域拓展'
@@ -157,21 +161,7 @@ function WorkbenchInner({
       setLastRetry(null);
       setStatusMsg(`正在执行「${dirText}」并检索真实来源…`);
 
-      const res = await apiExpandExploration({
-        rootTopic: rootNode?.title ?? '',
-        rootId: exploration.graph.rootId,
-        targetNodeId,
-        direction,
-        focusHint: focusHint ?? null,
-        pathNodeIds: exploration.pathNodeIds,
-        existingNodes: exploration.graph.nodes.slice(0, 25).map((n) => ({
-          id: n.id,
-          title: n.title,
-          summary: n.summary.slice(0, 200),
-          sourceIds: n.sourceIds,
-        })),
-        existingSourceIds: exploration.graph.sources.map((s) => s.id),
-      });
+      const res = await apiExpandExploration(request);
 
       setExpanding(null);
 
@@ -337,7 +327,7 @@ function WorkbenchInner({
         <div className="wb-fallback-banner" role="status">
           <AlertTriangle size={14} style={{ flexShrink: 0 }} />
           <span>
-            当前为知乎搜索资料直出模式（AI 方向整理暂不可用）：以下分支均来自真实搜索摘要，可先阅读原文，或选中节点后点击扩展继续深入。
+            初始分支来自知乎搜索摘要。可查看原文，或选中节点继续扩展。
           </span>
         </div>
       )}

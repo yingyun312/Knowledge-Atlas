@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildExpandRequest,
   buildRecapRequest,
   computeInitialLayout,
   evaluateStarEligibility,
@@ -87,6 +88,30 @@ function makeSampleExploration(): Exploration {
     status: 'in_progress',
     createdAt: '2026-11-24T15:00:00Z',
     updatedAt: '2026-11-24T15:00:00Z',
+  };
+}
+
+function makeLargeExploration(): Exploration {
+  const base = makeSampleExploration();
+  const extraNodes = Array.from({ length: 30 }, (_, idx) => ({
+    ...base.graph.nodes[1],
+    id: `n_${idx + 1}`,
+    sourceIds: [`s_${idx + 1}`],
+    summary: '🗺'.repeat(250),
+  }));
+  const extraSources = Array.from({ length: 310 }, (_, idx) => ({
+    ...base.graph.sources[0],
+    id: `s_${idx + 1}`,
+  }));
+  return {
+    ...base,
+    graph: {
+      ...base.graph,
+      nodes: [...base.graph.nodes.filter((node) => node.id !== 'n_root'), ...extraNodes, base.graph.nodes[0]],
+      sources: [...base.graph.sources, ...extraSources],
+    },
+    visitedNodeIds: ['n_root', ...extraNodes.map((node) => node.id)],
+    pathNodeIds: ['n_root', ...extraNodes.slice(0, 29).map((node) => node.id), 'missing', 'n_29'],
   };
 }
 
@@ -213,5 +238,44 @@ describe('graphEngine & star invariants', () => {
     const req = buildRecapRequest(exp);
     const nodeA = req.visitedNodes.find((n) => n.id === 'n_a');
     expect(nodeA?.summary.length).toBe(200);
+  });
+
+  it('retains the root, target, and recent path when limiting a large expand request', () => {
+    const exp = makeLargeExploration();
+    const req = buildExpandRequest(exp, 'n_30', 'blindspot', '待查条件');
+    expect(req).not.toBeNull();
+    if (!req) return;
+
+    const included = req.existingNodes.map((node) => node.id);
+    expect(included).toHaveLength(25);
+    expect(included.slice(0, 3)).toEqual(['n_root', 'n_30', 'n_29']);
+    expect(included).not.toContain('n_1');
+    expect(req.pathNodeIds).toEqual(['n_root', ...included.slice(2).reverse(), 'n_30']);
+    expect(req.existingNodes[1].summary).toBe('🗺'.repeat(200));
+    expect(req.existingSourceIds).toHaveLength(300);
+    expect(req.existingSourceIds).toContain('s_30');
+    expect(req.focusHint).toBe('待查条件');
+    expect(buildExpandRequest(exp, 'n_root', 'lateral')?.pathNodeIds).toEqual(['n_root']);
+    expect(buildExpandRequest(exp, 'missing', 'lateral')).toBeNull();
+  });
+
+  it('omits recap edges and sources associated only with nodes outside the cap', () => {
+    const exp = makeLargeExploration();
+    exp.pathNodeIds = ['n_root', 'n_30'];
+    const edge = exp.graph.edges[0];
+    exp.graph.edges = [
+      { ...edge, id: 'e_early', to: 'n_1' },
+      { ...edge, id: 'e_recent', to: 'n_30' },
+    ];
+
+    const req = buildRecapRequest(exp);
+    const included = req.visitedNodes.map((node) => node.id);
+    expect(included).toHaveLength(25);
+    expect(included.slice(0, 2)).toEqual(['n_root', 'n_30']);
+    expect(included).not.toContain('n_1');
+    expect(req.visitedEdges.map(({ to }) => to)).toEqual(['n_30']);
+    const rootAndRecentSourceIds = new Set(req.visitedNodes.flatMap((node) => node.sourceIds));
+    expect(new Set(req.sources.map((source) => source.id))).toEqual(rootAndRecentSourceIds);
+    expect(rootAndRecentSourceIds.has('s_1')).toBe(false);
   });
 });

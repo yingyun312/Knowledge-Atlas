@@ -64,8 +64,8 @@ async function fetchJson<T>(
     let json: Partial<ApiResponse<T>> | null = null;
     try {
       json = (await res.json()) as ApiResponse<T>;
-    } catch {
-      json = null;
+    } catch (err) {
+      if (controller.signal.aborted) throw err;
     }
 
     if (res.status === 404 && (!json || json.ok !== false)) {
@@ -103,7 +103,7 @@ async function fetchJson<T>(
 
     return json as ApiResponse<T>;
   } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
+    if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
       return {
         ok: false,
         error: {

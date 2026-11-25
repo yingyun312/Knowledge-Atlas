@@ -14,7 +14,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from .expand import ExpandRequest, create_expansion, expansion_query
 from .graph import create_initial_graph
+from .model import ModelError
 from .zhihu import SearchError, hot_list, search
 
 load_dotenv()
@@ -47,7 +49,7 @@ def error(code: str, message: str, status: int, retryable: bool = False) -> JSON
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(_request: Request, _exc: RequestValidationError):
-    return error("INVALID_INPUT", "输入无效，请检查关键词与数量。", 422)
+    return error("INVALID_INPUT", "请求无效，请检查输入长度、数量及节点引用。", 422)
 
 
 @app.get("/api/health")
@@ -129,3 +131,14 @@ async def start_exploration(request: Request, body: StartRequest):
     except SearchError as exc:
         return error(exc.code, exc.message, exc.status, exc.retryable)
     return {'ok': True, 'data': graph}
+
+
+@app.post("/api/explorations/expand")
+async def expand_exploration(request: Request, body: ExpandRequest):
+    secret = os.getenv("ZHIHU_ACCESS_SECRET", "").strip()
+    try:
+        sources = await retrieve_sources(request, expansion_query(body), secret, 8)
+        patch = await create_expansion(body, sources, secret, request.app.state.http_client)
+    except (SearchError, ModelError) as exc:
+        return error(exc.code, str(exc), exc.status, exc.retryable)
+    return {"ok": True, "data": patch}

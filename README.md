@@ -50,7 +50,7 @@ npm run dev
   1. 启动成员 A 的 FastAPI 服务（默认 `http://127.0.0.1:8000`）；
   2. 在界面顶栏直接切换为 **Live 真实后端 (`/api`)**，或在 `frontend/.env.local` 中设置 `VITE_API_MODE=live`（如需跨域独立域名则配置 `VITE_API_BASE_URL`）。
 
-当前后端提供健康检查、开发期来源搜索、热榜发现和初始图谱接口。Live 模式可打开初始图谱，扩展和总结仍待接入。
+当前后端提供健康检查、开发期来源搜索、热榜发现、初始图谱和图谱扩展。Live 模式可打开图谱并按需扩展。回归总结仍待接入。
 
 运行前端单元测试与生产构建检查：
 
@@ -67,7 +67,7 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp ../.env.example .env
+test -f .env || cp ../.env.example .env
 uvicorn app.main:app --reload
 ```
 
@@ -75,7 +75,9 @@ uvicorn app.main:app --reload
 
 `GET /api/discover` 使用官方热榜生成发现卡片，缺少摘要的来源标为 `metadata`。为减少热榜额度消耗，同一进程缓存 60 秒并在响应中标记 `cached`；分类筛选暂不支持。热榜和搜索的首次真实调用均已通过，更多主题和异常场景仍需复测。
 
-`POST /api/explorations/start` 先搜索知乎摘要，再调用知乎直答生成初始方向。模型用临时数字引用摘要，后端校验后还原为真实来源 ID。模型返回无效结果、超时或限流时，工作台展示由真实标题、摘要和原文链接组成的资料图。搜索失败或没有可用摘要时返回相应错误。卡片入口按卡片主题重新检索。
+`POST /api/explorations/start` 先搜索知乎摘要，再调用模型生成初始方向。模型用临时数字引用摘要，后端校验后还原为真实来源 ID。模型返回无效结果、超时或限流时，工作台展示由真实标题、摘要和原文链接组成的资料图。卡片入口按卡片主题重新检索。
+
+`POST /api/explorations/expand` 根据所选节点和方向检索知乎，然后只返回新增的节点、边和来源。可复用已有节点 ID 并补充证据。没有足够新资料时返回 `no_new_knowledge`，模型调用失败时由工作台保留原图并提示。初始图谱和扩展默认使用知乎直答。如需独立的结构化模型，在后端同时配置 `LLM_API_BASE_URL`（服务的版本化基础地址，例如 `https://api.example.com/v1`）、`LLM_API_KEY` 和 `LLM_MODEL`。该模型须支持 Chat Completions 的 `response_format.json_schema`。
 
 搜索和发现入口目前没有访问控制或限流，只供本机开发；公开部署前需移除调试搜索接口，并为公开接口增加适当的访问控制和限流，防止额度被滥用。本机 Python 安装依赖时若遇到证书路径缺失，可检查系统证书配置；本次在 macOS 上使用 `PIP_CERT=/etc/ssl/cert.pem pip install -r requirements.txt` 完成安装。
 

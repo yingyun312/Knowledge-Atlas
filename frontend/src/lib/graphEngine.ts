@@ -1,5 +1,8 @@
 import type {
+  CompactNodeSummary,
   Exploration,
+  ExpandDirection,
+  ExpandExplorationRequest,
   ExpandExplorationResponseData,
   Graph,
   KnowledgeEdge,
@@ -12,6 +15,9 @@ import type {
 
 const COL_GAP = 320;
 const ROW_GAP = 148;
+const REQUEST_NODE_LIMIT = 25;
+const REQUEST_SUMMARY_LIMIT = 200;
+const EXPAND_SOURCE_LIMIT = 300;
 
 /**
  * Compute initial deterministic 2D positions for root + first-layer branches.
@@ -208,25 +214,80 @@ export function evaluateStarEligibility(exploration: Exploration): StarEligibili
   };
 }
 
-/**
- * Build Recap request strictly from VISITED nodes & their referenced sources.
- * Never treats unvisited nodes as understood.
- */
-export function buildRecapRequest(exploration: Exploration): RecapExplorationRequest {
-  const visitedSet = new Set(exploration.visitedNodeIds);
-  const rootNode = exploration.graph.nodes.find((n) => n.id === exploration.graph.rootId);
-  const visitedNodes = exploration.graph.nodes
-    .filter((n) => visitedSet.has(n.id))
-    .slice(0, 25)
-    .map((n) => ({
-      id: n.id,
-      title: n.title,
-      summary: n.summary.slice(0, 200),
-      sourceIds: n.sourceIds,
-    }));
+function selectRequestNodes(nodes: KnowledgeNode[], priorityIds: string[]): CompactNodeSummary[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const selected: CompactNodeSummary[] = [];
+  for (const id of new Set(priorityIds)) {
+    const node = byId.get(id);
+    if (!node) continue;
+    selected.push({
+      id,
+      title: node.title,
+      summary: Array.from(node.summary).slice(0, REQUEST_SUMMARY_LIMIT).join(''),
+      sourceIds: node.sourceIds,
+    });
+    if (selected.length === REQUEST_NODE_LIMIT) break;
+  }
+  return selected;
+}
 
-  const visitedEdges = exploration.graph.edges
-    .filter((e) => visitedSet.has(e.from) && visitedSet.has(e.to))
+export function buildExpandRequest(
+  exploration: Exploration,
+  targetNodeId: string,
+  direction: ExpandDirection,
+  focusHint?: string,
+): ExpandExplorationRequest | null {
+  const { rootId, nodes, sources } = exploration.graph;
+  const recentPath = [...new Set([...exploration.pathNodeIds].reverse())];
+  const existingNodes = selectRequestNodes(nodes, [
+    rootId, targetNodeId, ...recentPath, ...nodes.map((node) => node.id),
+  ]);
+  const root = existingNodes[0];
+  const retainedIds = new Set(existingNodes.map((node) => node.id));
+  if (root?.id !== rootId || !retainedIds.has(targetNodeId)) return null;
+
+  const intermediateIds = recentPath
+    .filter((id) => retainedIds.has(id) && id !== rootId && id !== targetNodeId)
+    .reverse();
+  const availableSourceIds = new Set(sources.map((source) => source.id));
+  const existingSourceIds = [...new Set([
+    ...existingNodes.flatMap((node) => node.sourceIds ?? []),
+    ...availableSourceIds,
+  ])].filter((id) => availableSourceIds.has(id)).slice(0, EXPAND_SOURCE_LIMIT);
+  const retainedSourceIds = new Set(existingSourceIds);
+  return {
+    rootTopic: root.title,
+    rootId,
+    targetNodeId,
+    direction,
+    focusHint: focusHint ?? null,
+    pathNodeIds: targetNodeId === rootId ? [rootId] : [rootId, ...intermediateIds, targetNodeId],
+    existingNodes: existingNodes.map((node) => ({
+      ...node,
+      sourceIds: [...new Set(node.sourceIds)].filter((id) => retainedSourceIds.has(id)),
+    })),
+    existingSourceIds,
+  };
+}
+
+/** Build a recap from the actual visit history, retaining the root and most recent visits. */
+export function buildRecapRequest(exploration: Exploration): RecapExplorationRequest {
+  const { rootId, nodes, edges, sources } = exploration.graph;
+  const rootNode = nodes.find((node) => node.id === rootId);
+  const visitedSet = new Set(exploration.visitedNodeIds);
+  const priority = [...exploration.pathNodeIds].reverse().filter((id) => visitedSet.has(id));
+  if (visitedSet.has(rootId)) priority.unshift(rootId);
+  const availableSourceIds = new Set(sources.map((source) => source.id));
+  const visitedNodes = selectRequestNodes(nodes, [...priority, ...[...visitedSet].reverse()]).map(
+    (node) => ({
+      ...node,
+      sourceIds: [...new Set(node.sourceIds)].filter((id) => availableSourceIds.has(id)),
+    }),
+  );
+  const retainedIds = new Set(visitedNodes.map((node) => node.id));
+
+  const visitedEdges = edges
+    .filter((e) => retainedIds.has(e.from) && retainedIds.has(e.to))
     .map((e) => ({
       from: e.from,
       to: e.to,
@@ -235,10 +296,9 @@ export function buildRecapRequest(exploration: Exploration): RecapExplorationReq
       novelty: e.novelty,
     }));
 
-  const visitedSourceIds = new Set<string>();
-  visitedNodes.forEach((n) => n.sourceIds?.forEach((sid) => visitedSourceIds.add(sid)));
+  const visitedSourceIds = new Set(visitedNodes.flatMap((node) => node.sourceIds));
 
-  const sources = exploration.graph.sources
+  const visitedSources = sources
     .filter((s) => visitedSourceIds.has(s.id))
     .map((s) => ({
       id: s.id,
@@ -251,6 +311,6 @@ export function buildRecapRequest(exploration: Exploration): RecapExplorationReq
     rootTopic: rootNode?.title ?? '',
     visitedNodes,
     visitedEdges,
-    sources,
+    sources: visitedSources,
   };
 }

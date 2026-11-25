@@ -1,23 +1,19 @@
 """用知乎搜索摘要构建初始图谱，直答只负责可选的方向整理。"""
 
-import asyncio
 import hashlib
 import json
 import logging
 import re
-import time
 import unicodedata
 from datetime import datetime, timezone
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError
 
+from .model import ModelError, request_model
 from .zhihu import SearchError
 
-CHAT_URL = "https://developer.zhihu.com/v1/chat/completions"
-MODEL = "zhida-fast-1p5"
 MAX_BRANCHES = 3
-MODEL_TIMEOUT = 12.0
 logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = """将下面的知乎搜索摘要整理为 1 至 3 个不同的探索方向。
@@ -55,12 +51,14 @@ def stable_id(prefix: str, *parts: str) -> str:
     return prefix + hashlib.sha256(data.encode()).hexdigest()[:24]
 
 
-def parse_graph(content: object, source_count: int, topic: str) -> GeneratedGraph:
-    if not isinstance(content, str):
-        raise ValueError("missing text content")
+def parse_json(content: str) -> str:
     text = content.strip()
     fenced = re.fullmatch(r"```(?:json)?\s*\n?(.*?)\n?```", text, re.DOTALL | re.IGNORECASE)
-    graph = GeneratedGraph.model_validate_json(fenced[1] if fenced else text)
+    return fenced[1] if fenced else text
+
+
+def parse_graph(content: str, source_count: int, topic: str) -> GeneratedGraph:
+    graph = GeneratedGraph.model_validate_json(parse_json(content))
     titles = {normalized_text(topic)}
     for branch in graph.branches:
         title = normalized_text(branch.title)
@@ -72,46 +70,32 @@ def parse_graph(content: object, source_count: int, topic: str) -> GeneratedGrap
     return graph
 
 
-async def generate_graph(
-    topic: str, sources: list[dict], secret: str, client: httpx.AsyncClient
-) -> GeneratedGraph | None:
-    material = [
+def source_material(sources: list[dict]) -> list[dict]:
+    return [
         {"number": number, "title": source["title"], "snippet": source["snippet"][:800]}
         for number, source in enumerate(sources, start=1)
     ]
+
+
+async def generate_graph(
+    topic: str, sources: list[dict], secret: str, client: httpx.AsyncClient
+) -> GeneratedGraph | None:
     prompt = INSTRUCTIONS + json.dumps(
-        {"question": topic, "sources": material}, ensure_ascii=False
+        {"question": topic, "sources": source_material(sources)}, ensure_ascii=False
     )
     try:
-        response = await asyncio.wait_for(
-            client.post(
-                CHAT_URL,
-                headers={
-                    "Authorization": f"Bearer {secret}",
-                    "X-Request-Timestamp": str(int(time.time())),
-                },
-                json={
-                    "model": MODEL,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "stream": False,
-                },
-            ),
-            timeout=MODEL_TIMEOUT,
+        content = await request_model(
+            client, secret, prompt, schema=GeneratedGraph.model_json_schema(),
+            name="initial_exploration",
         )
-        response.raise_for_status()
-        choice = response.json()["choices"][0]
-        if choice.get("finish_reason") not in (None, "stop"):
-            raise ValueError("incomplete response")
-        return parse_graph(choice["message"]["content"], len(sources), topic)
-    except httpx.HTTPStatusError as exc:
-        logger.info("Zhida graph generation returned HTTP %s", exc.response.status_code)
-    except (asyncio.TimeoutError, httpx.TimeoutException):
-        logger.info("Zhida graph generation timed out")
+        return parse_graph(content, len(sources), topic)
+    except ModelError as exc:
+        logger.info("Model graph generation failed (%s)", exc.code)
     except ValidationError as exc:
         categories = {error["type"] for error in exc.errors(include_input=False)}
-        logger.info("Zhida graph output validation failed: %s", ", ".join(sorted(categories)))
-    except (httpx.RequestError, AttributeError, KeyError, IndexError, TypeError, ValueError) as exc:
-        logger.info("Zhida graph generation failed (%s)", type(exc).__name__)
+        logger.info("Model graph output validation failed: %s", ", ".join(sorted(categories)))
+    except ValueError as exc:
+        logger.info("Model graph output failed graph checks (%s)", type(exc).__name__)
     return None
 
 
