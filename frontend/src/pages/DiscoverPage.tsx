@@ -73,7 +73,7 @@ export function DiscoverPage({
               if (inputError) setInputError(null);
               if (startError) onClearStartError();
             }}
-            placeholder="例如：AI 编程工具真的能显著提高开发效率吗？"
+            placeholder="例如：AI 编程能否显著提效？"
             aria-label="输入探索问题或关键词"
             disabled={startingTopic}
           />

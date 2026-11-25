@@ -1,8 +1,19 @@
 # 知脉 Knowledge Atlas｜第二阶段后端补齐与联调交接清单（B → A）
 
 > **交接发起方**：成员 B（前端与产品体验）｜**目标接收方**：成员 A（后端与知识引擎）  
-> **当前仓库基线**：`main @ 5528242`（2026-11-24）  
+> **当前仓库基线**：`main`（已合并 A 的 `205765c` 与 B 的契约冻结微调）  
 > **关联契约**：[contracts/api-contract.v1.md](../contracts/api-contract.v1.md) · [contracts/types.v1.ts](../contracts/types.v1.ts)
+
+---
+
+## 0. 2026-11-25 进度同步与 A 侧剩余待办（仅剩 3 项）
+
+在 `205765c` 中，A 已顺利完成 **P0（独立 `LLM_*` JSON Schema 结构化输出）** 与 **P1（`POST /api/explorations/expand`）**，且 V1 契约 F1–F4 已全部冻结（主案例定稿为 **「AI 编程能否显著提效」**；部署选定 **Vercel / Cloudflare Pages + 后端独立域名** 前后端分离方案；前端 `discover/start/expand/recap` 超时已调优为 `15s/32s/35s/25s`）。
+
+接下来 A 侧仅需收口以下 **3 项**：
+1. **实现 `POST /api/explorations/recap`（P2）**：严格依据前端传来的 `visitedNodes`、`visitedEdges`、`sources` 生成回归总结、关键收获、开放问题及摘要级 `evidenceNotice`。
+2. **分离部署所需的后端配置（P3）**：在 `backend/app/main.py` 增加受控 `CORSMiddleware`（读取 `CORS_ALLOW_ORIGINS` 环境变量允许前端生产域名跨域，参考 [deploy-frontend-guide.md](deploy-frontend-guide.md)），并在公网部署前移除或关闭 `/api/search` 调试入口、补充基础限流。
+3. **主案例真实联调与文档核对**：使用真实密钥围绕已定稿主案例 **「AI 编程能否显著提效」** 复测连续两次扩展（含跨学科横向 + 盲区检索）及 `recap`，并核对补齐 [product-plan-draft.md](product-plan-draft.md) 第 5.2 节 `[待 A 核对]` 技术能力边界。
 
 ---
 

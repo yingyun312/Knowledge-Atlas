@@ -134,7 +134,7 @@ export async function apiHealth(): Promise<ApiResponse<HealthData>> {
 export async function apiDiscover(category?: string): Promise<ApiResponse<DiscoverResponseData>> {
   if (currentMode === 'mock') return mockDiscover(currentFault);
   const query = category ? `?category=${encodeURIComponent(category)}` : '';
-  return fetchJson<DiscoverResponseData>(`/api/discover${query}`, { method: 'GET' }, 10000);
+  return fetchJson<DiscoverResponseData>(`/api/discover${query}`, { method: 'GET' }, 15000);
 }
 
 export async function apiStartExploration(
@@ -144,7 +144,7 @@ export async function apiStartExploration(
   return fetchJson<StartExplorationResponseData>(
     '/api/explorations/start',
     { method: 'POST', body: JSON.stringify(req) },
-    30000,
+    32000,
   );
 }
 
@@ -155,7 +155,7 @@ export async function apiExpandExploration(
   return fetchJson<ExpandExplorationResponseData>(
     '/api/explorations/expand',
     { method: 'POST', body: JSON.stringify(req) },
-    30000,
+    35000,
   );
 }
 
@@ -166,6 +166,6 @@ export async function apiRecapExploration(
   return fetchJson<RecapExplorationResponseData>(
     '/api/explorations/recap',
     { method: 'POST', body: JSON.stringify(req) },
-    20000,
+    25000,
   );
 }

@@ -1,8 +1,8 @@
-# 知脉 Knowledge Atlas｜前后端最小数据与接口契约（V1 草案 · 待 A/B 共同冻结）
+# 知脉 Knowledge Atlas｜前后端最小数据与接口契约（V1 已冻结 · 2026-11-25）
 
-> **起草人**：成员 B（前端与产品体验）｜**目标冻结日**：2026-11-26  
+> **起草与核对**：成员 B + 成员 A｜**状态**：V1 已冻结（2026-11-25）  
 > **严格依据**：`Zhimai_V3_Professional_Execution_Plan.md` 第 7.3–7.5 节  
-> **协作原则**：本文件为 B 侧基于 V3 执行书整理的对账草案，**须由成员 A 核对实际知乎 API 字段与模型输出后双方共同确认冻结**；冻结后双方同步使用同一套类型，未经协商不单方修改公共字段。
+> **协作原则**：本文件已结合真实后端实现与团队拍板结果完成冻结，双方同步使用同一套类型与边界，未经协商不单方破坏公共字段。
 
 ---
 
@@ -125,16 +125,13 @@
 
 ---
 
-## 3. 11/24 对账进展与 11/26 契约冻结待确认项
+## 3. 已冻结契约决策（2026-11-25 最终确认）
 
-### 已达成一致（11/24 A/B 同步确认）
 1. **`NO_NEW_KNOWLEDGE` 表达方式**：采用正常业务响应 `ok: true` + `data.status = "no_new_knowledge"`，并可携带 `weakSuggestions` 与 `message`。
 2. **`expand` 统一入口**：横向（`lateral`）、纵向（`vertical`）、盲区（`blindspot`）共用 `POST /api/explorations/expand`（可选附带 `focusHint`）。
 3. **初始图谱资料回退模式**：`start` 响应通过 `meta.generation?: 'ai' | 'sources'` 显式标注；`'sources'` 回退分支的边 `novelty` 置空，不计入点星增量条件。
-4. **`sourceCoverage` 补齐 `'metadata'`**：覆盖纯元信息来源（无正文/摘要）场景；`Source.access` 为 `'summary' | 'full' | 'metadata'`，`author` 缺失时置 `null`。
-
-### 待 11/26 最终冻结前确认的 4 项
-1. **请求体长度上限**：B 侧已防御性限制 `existingNodes` / `visitedNodes` 最多 25 条、单条 `summary` 截断 200 字，请 A 确认 Pydantic 上限是否一致。
-2. **语义去重与稳定 ID 策略**：`expand` 阶段的跨分支节点复用策略（A 指出不能仅靠标题哈希，需结合上下文）；前端按 `Node.id` 稳定复用并保留旧坐标。
-3. **超时与限流参数**：当前后端搜索 9s + 模型 12s，前端 `start` / `expand` 超时设为 30s、`recap` 20s、`discover` 10s；请 A 结合 `expand` 实测确认是否需微调。
-4. **公网部署方案与跨域**：确认后端 FastAPI 最终托管方式（同源 `/api` 反代或独立域名 + CORS 白名单），以及上线前移除开发期 `/api/search` 调试口。
+4. **`sourceCoverage` 覆盖 `'metadata'`**：覆盖纯元信息来源（无正文/摘要）场景；`Source.access` 为 `'summary' | 'full' | 'metadata'`，`author` 缺失时置 `null`。
+5. **F1 请求体长度上限**：`existingNodes` / `visitedNodes` 最多 **25 条**，单条 `summary` 最多 **200 个字符**，`existingSourceIds` 最多 **300 条**（前端优先保留 `rootId`、`targetNodeId` 及最近路径节点，两端已严格同步）。
+6. **F2 跨分支节点复用与稳定 ID**：后端通过 `reuseNodeId` 与 `Node.id` 稳定标识复用已有概念；前端保留原节点画布坐标不重绘，同时去重合并新增的 `sourceIds`、`domains`、`conditions` 与 `blindSpot`。
+7. **F3 前后端超时与重试配对**：后端单次上游搜索超时 `9s` + 模型调用超时 `12s`；前端 `fetch` 超时定为 `health 8s / discover 15s / start 32s / expand 35s / recap 25s`（保留约 10s 级联与网络冗余）。
+8. **F4 部署架构与安全收口**：确定采用**轻量化前后端分离部署（前端 Vercel / Cloudflare Pages + 后端独立域名）**；前端生产环境变量配置 `VITE_API_MODE=live` 与 `VITE_API_BASE_URL`；后端须配置受控 `CORSMiddleware` 白名单（`CORS_ALLOW_ORIGINS`），并在公网开放前移除 `/api/search` 调试口及增加基础限流。

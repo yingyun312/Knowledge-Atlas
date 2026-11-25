@@ -102,13 +102,20 @@ export function mergeExpandPatch(
   for (const incoming of patch.nodes) {
     if (existingNodeMap.has(incoming.id)) {
       reusedNodeCount += 1;
-      // Enrich sourceIds/blindSpot conservatively without replacing stable node identity
+      // Enrich sourceIds/domains/conditions/blindSpot conservatively without replacing stable node identity
       const prev = existingNodeMap.get(incoming.id)!;
       const mergedSourceIds = Array.from(new Set([...prev.sourceIds, ...incoming.sourceIds]));
+      const mergedDomains = Array.from(new Set([...prev.domains, ...incoming.domains]));
+      const mergedConditions =
+        prev.conditions || incoming.conditions
+          ? Array.from(new Set([...(prev.conditions ?? []), ...(incoming.conditions ?? [])]))
+          : undefined;
       existingNodeMap.set(incoming.id, {
         ...prev,
+        domains: mergedDomains,
         sourceIds: mergedSourceIds,
         blindSpot: prev.blindSpot ?? incoming.blindSpot,
+        ...(mergedConditions ? { conditions: mergedConditions } : {}),
       });
     } else {
       existingNodeMap.set(incoming.id, incoming);

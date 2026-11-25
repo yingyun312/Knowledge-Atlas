@@ -127,13 +127,14 @@ describe('graphEngine & star invariants', () => {
       status: 'expanded',
       nodes: [
         {
-          id: 'n_a', // duplicate stable ID
+          id: 'n_a', // duplicate stable ID with enriched domain/conditions/sourceIds
           type: 'concept',
           title: '交付效率口径',
           summary: '重复节点不应再次绘制',
-          domains: ['软件工程'],
+          domains: ['软件工程', '交付度量化'],
           sourceIds: ['s3'],
           state: 'supported',
+          conditions: ['多人协作代码库'],
         },
         {
           id: 'n_solow',
@@ -179,6 +180,10 @@ describe('graphEngine & star invariants', () => {
     expect(merged.exploration.nodePositions['n_a']).toEqual(oldAPos);
     expect(merged.exploration.nodePositions['n_solow']).toBeDefined();
     expect(merged.exploration.weakSuggestions).toHaveLength(1);
+    const reusedA = merged.exploration.graph.nodes.find((n) => n.id === 'n_a');
+    expect(reusedA?.domains).toEqual(['软件工程', '交付度量化']);
+    expect(reusedA?.sourceIds).toEqual(['s1', 's3']);
+    expect(reusedA?.conditions).toEqual(['多人协作代码库']);
   });
 
   it('blocks star eligibility until at least one non-root node is visited', () => {

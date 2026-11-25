@@ -1,7 +1,8 @@
 # 知脉 Knowledge Atlas｜前端部署与上线配置指南（成员 B）
 
+> **最终架构决策（2026-11-25 拍板）**：**轻量化前后端分离部署——前端部署至 Vercel 或 Cloudflare Pages，后端 FastAPI 部署至独立域名**。  
 > **适用范围**：`frontend/` 静态构建产物（React + Vite + TypeScript）  
-> **前置条件**：成员 A 的 FastAPI 后端已部署到可公网访问的地址（或通过同源 Nginx/反代暴露 `/api/*`），且已移除开发调试入口 `/api/search`。
+> **前置条件**：成员 A 的 FastAPI 后端已部署到可公网访问的独立域名、已配置受控 `CORSMiddleware` 允许前端域名跨域访问，且已移除开发调试入口 `/api/search`。
 
 ---
 
@@ -17,22 +18,37 @@
 
 ---
 
-## 2. 三种推荐部署方式
+## 2. 推荐部署方案（前后端分离为主，Nginx 同源作备选）
 
-### 方式 A：Vercel（最快速）
+### 方式 A：Vercel（首选，零运维）
 仓库已预置 [frontend/vercel.json](../frontend/vercel.json) SPA 路由回退配置：
 1. 在 Vercel 导入 GitHub 仓库，**Root Directory** 设置为 `frontend`；
 2. **Build Command**：`npm run build`；**Output Directory**：`dist`；
 3. 在 Project Settings → Environment Variables 添加：
    - `VITE_API_MODE = live`
-   - `VITE_API_BASE_URL = https://<成员A后端域名>`（不填结尾 `/`）
-4. 部署后若采用独立域名跨域，**成员 A 需在 FastAPI 配置 `CORSMiddleware`**，将 Vercel 域名加入 `allow_origins`。
+   - `VITE_API_BASE_URL = https://<成员A后端独立域名>`（不填结尾 `/`）
+4. **成员 A 后端必须同步开启 CORS**（在 `backend/app/main.py` 挂载 `CORSMiddleware`，通过环境变量 `CORS_ALLOW_ORIGINS` 传入 Vercel 生产域名，如 `https://knowledge-atlas.vercel.app`）。
 
-### 方式 B：Cloudflare Pages
-1. 导入仓库，**Root Directory** 设为 `frontend`；
+### 方式 B：Cloudflare Pages（首选备选，国内访问通常更稳）
+仓库已预置 [frontend/public/_redirects](../frontend/public/_redirects)（`/* /index.html 200`）用于 SPA 路由回退：
+1. 导入 GitHub 仓库，**Root Directory** 设为 `frontend`；
 2. **Build command**：`npm run build`；**Build output directory**：`dist`；
-3. 添加环境变量 `VITE_API_MODE=live` 与 `VITE_API_BASE_URL=https://<后端域名>`；
-4. 若前端有子路由访问需求，可保留默认 SPA 404 回退至 `index.html`。
+3. 在 Settings → Environment variables 添加 `VITE_API_MODE=live` 与 `VITE_API_BASE_URL=https://<成员A后端独立域名>`；
+4. 成员 A 在后端 `CORS_ALLOW_ORIGINS` 中加入 Cloudflare Pages 分配域名（如 `https://knowledge-atlas.pages.dev`）。
+
+### FastAPI 后端分离部署 CORS 参考（供成员 A）
+```python
+from fastapi.middleware.cors import CORSMiddleware
+
+origins = [o.strip() for o in os.getenv("CORS_ALLOW_ORIGINS", "").split(",") if o.strip()]
+if origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type"],
+    )
+```
 
 ### 方式 C：自有服务器 + Nginx 同源部署（免 CORS、推荐用于最终稳定演示）
 本地或 CI 执行：
