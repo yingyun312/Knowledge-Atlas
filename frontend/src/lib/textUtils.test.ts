@@ -17,4 +17,15 @@ describe('sanitizeDisplayText', () => {
     expect(sanitizeDisplayText(undefined)).toBe('');
     expect(sanitizeDisplayText('  <p>第一段</p>   <p>第二段</p>  ')).toBe('第一段 第二段');
   });
+
+  it('keeps comparisons while removing highlight formatting', () => {
+    expect(sanitizeDisplayText('<em class="score > 1">2<3 且 4>1</em>')).toBe('2<3 且 4>1');
+    expect(sanitizeDisplayText('a<b 且 c>d')).toBe('a<b 且 c>d');
+  });
+
+  it('leaves invalid numeric entities intact and decodes valid supplementary characters', () => {
+    expect(sanitizeDisplayText('&#1114112; &#x110000; &#xD800; &#0; &#X1F680;')).toBe(
+      '&#1114112; &#x110000; &#xD800; &#0; 🚀',
+    );
+  });
 });

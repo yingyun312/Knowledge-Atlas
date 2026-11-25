@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Compass, Network, Sparkles } from 'lucide-react';
 import type {
   DiscoverCard,
@@ -35,6 +35,8 @@ export function App() {
   const [activeExploration, setActiveExploration] = useState<Exploration | null>(null);
   const [startingTopic, setStartingTopic] = useState(false);
   const [startError, setStartError] = useState<{ message: string; retry?: () => void } | null>(null);
+  const latestExploration = useRef<Exploration | null>(null);
+  const navigationIntent = useRef(0);
 
   const [mode, setModeState] = useState<ApiMode>(getApiMode());
   const [fault, setFaultState] = useState<SimulatedFault>(getSimulatedFault());
@@ -49,6 +51,25 @@ export function App() {
     () => new Set(stars.map((s) => s.explorationId)),
     [stars],
   );
+
+  const replaceExploration = useCallback((next: Exploration | null) => {
+    // Async responses and pointer events can arrive before React commits a render.
+    latestExploration.current = next;
+    setActiveExploration(next);
+  }, []);
+
+  const getActiveExploration = useCallback(() => latestExploration.current, []);
+
+  const updateActiveExploration = useCallback((next: Exploration) => {
+    if (latestExploration.current?.id === next.id) replaceExploration(next);
+  }, [replaceExploration]);
+
+  const cancelTopicOpening = () => {
+    const intent = ++navigationIntent.current;
+    setStartingTopic(false);
+    setStartError(null);
+    return intent;
+  };
 
   // Hydrate saved stars from IndexedDB on load
   useEffect(() => {
@@ -74,14 +95,18 @@ export function App() {
   }, [mode, discoverRefreshKey]);
 
   const navigateTo = async (next: PageTab) => {
+    const intent = cancelTopicOpening();
     if (page === 'discover' && next !== 'discover') {
       await setUiValue('discoverScrollY', window.scrollY);
     }
+    if (intent !== navigationIntent.current) return;
     setPage(next);
     if (next === 'discover') {
       const savedY = await getUiValue<number>('discoverScrollY', 0);
       requestAnimationFrame(() => {
-        window.scrollTo({ top: savedY, behavior: 'instant' });
+        if (intent === navigationIntent.current) {
+          window.scrollTo({ top: savedY, behavior: 'instant' });
+        }
       });
     }
   };
@@ -91,6 +116,7 @@ export function App() {
     entry: 'card' | 'search' | 'weak_suggestion' | 'new_topic',
     card?: DiscoverCard,
   ) => {
+    const intent = ++navigationIntent.current;
     setStartingTopic(true);
     setStartError(null);
 
@@ -101,9 +127,10 @@ export function App() {
       seedSourceIds: card?.sourceIds ?? [],
     });
 
-    setStartingTopic(false);
+    if (intent !== navigationIntent.current) return;
 
     if (!res.ok) {
+      setStartingTopic(false);
       setStartError({
         message: res.error.message,
         retry: res.error.retryable ? () => void launchExploration(topic, entry, card) : undefined,
@@ -131,27 +158,38 @@ export function App() {
     if (page === 'discover') {
       await setUiValue('discoverScrollY', window.scrollY);
     }
-    setActiveExploration(newExp);
+    if (intent !== navigationIntent.current) return;
+    setStartingTopic(false);
+    replaceExploration(newExp);
     setPage('explore');
   };
 
   const handleOpenSavedStar = async (explorationId: string) => {
+    const intent = cancelTopicOpening();
     const restored = await getExploration(explorationId);
-    if (!restored) return;
-    setActiveExploration(restored);
+    if (!restored || intent !== navigationIntent.current) return;
+    replaceExploration(restored);
     setPage('explore');
   };
 
   const handleStarSaved = async (updated: Exploration) => {
-    setActiveExploration(updated);
+    const current = getActiveExploration();
+    if (current?.id === updated.id) {
+      updateActiveExploration({
+        ...current,
+        status: updated.status,
+        updatedAt: updated.updatedAt,
+        completion: updated.completion,
+      });
+    }
     const refreshed = await listStars();
     setStars(refreshed);
   };
 
   const handleModeChange = (nextMode: ApiMode) => {
+    cancelTopicOpening();
     setApiMode(nextMode);
     setModeState(nextMode);
-    setStartError(null);
     setDiscoverRefreshKey((k) => k + 1);
     if (nextMode === 'live') {
       const isDebug =
@@ -167,10 +205,13 @@ export function App() {
   };
 
   const handleResetLocal = async () => {
+    const intent = cancelTopicOpening();
     await clearAllStorage();
     setStars([]);
-    setActiveExploration(null);
-    setPage('discover');
+    if (intent === navigationIntent.current) {
+      replaceExploration(null);
+      setPage('discover');
+    }
   };
 
   const startErrorNotice = startError && (
@@ -330,9 +371,11 @@ export function App() {
       )}
       {page === 'explore' && (
         <ExplorePage
+          key={`${mode}:${activeExploration?.id ?? 'empty'}`}
           exploration={activeExploration}
           starredIds={starredExplorationIds}
-          onUpdateExploration={setActiveExploration}
+          getActiveExploration={getActiveExploration}
+          onUpdateExploration={updateActiveExploration}
           onBackToDiscover={() => void navigateTo('discover')}
           onStartNewTopic={(topic, entry) => void launchExploration(topic, entry)}
           onStarSaved={(updated) => void handleStarSaved(updated)}

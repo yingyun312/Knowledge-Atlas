@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Compass, X } from 'lucide-react';
 
+const MAX_TOPIC_LENGTH = 200;
+
 const QUICK_TOPICS = [
   '为什么很多城市地铁运营亏损却仍然大力修建？',
   '计算机本科毕业应该直接工作还是读研？',
@@ -34,8 +36,12 @@ export function NewTopicModal({ onClose, onConfirm }: NewTopicModalProps) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = topic.trim();
-    if (trimmed.length < 2) {
-      setError('请输入至少 2 个字符的探索主题。');
+    if (!trimmed) {
+      setError('请输入探索主题。');
+      return;
+    }
+    if (Array.from(trimmed).length > MAX_TOPIC_LENGTH) {
+      setError(`探索主题最多 ${MAX_TOPIC_LENGTH} 个字符。`);
       return;
     }
     onConfirm(trimmed);
@@ -72,7 +78,7 @@ export function NewTopicModal({ onClose, onConfirm }: NewTopicModalProps) {
         </div>
 
         <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)' }}>
-          开启独立新主题不会覆盖你当前的探索或已保存的星空记录。
+          想保留当前探索时，请先保存到星空，再开始新主题。
         </p>
 
         <form onSubmit={handleSubmit}>
@@ -97,7 +103,7 @@ export function NewTopicModal({ onClose, onConfirm }: NewTopicModalProps) {
           />
 
           {error && (
-            <div style={{ color: '#B91C1C', fontSize: 12, marginTop: 6 }}>{error}</div>
+            <div role="alert" style={{ color: '#B91C1C', fontSize: 12, marginTop: 6 }}>{error}</div>
           )}
 
           <div style={{ marginTop: 14 }}>

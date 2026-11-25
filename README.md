@@ -50,7 +50,7 @@ npm run dev
   1. 启动成员 A 的 FastAPI 服务（默认 `http://127.0.0.1:8000`）；
   2. 在界面顶栏直接切换为 **Live 真实后端 (`/api`)**，或在 `frontend/.env.local` 中设置 `VITE_API_MODE=live`（如需跨域独立域名则配置 `VITE_API_BASE_URL`）。
 
-当前后端提供健康检查、开发期来源搜索、热榜发现、初始图谱和图谱扩展。Live 模式可打开图谱并按需扩展。回归总结仍待接入。
+当前后端提供健康检查、开发期来源搜索、热榜发现、初始图谱、图谱扩展和回归总结。Live 模式已在本机验通真实扩展、总结预览、点星和刷新复开。
 
 运行前端单元测试与生产构建检查：
 
@@ -79,7 +79,9 @@ uvicorn app.main:app --reload
 
 `POST /api/explorations/expand` 根据所选节点和方向检索知乎，然后只返回新增的节点、边和来源。可复用已有节点 ID 并补充证据。没有足够新资料时返回 `no_new_knowledge`，模型调用失败时由工作台保留原图并提示。初始图谱和扩展默认使用知乎直答。如需独立的结构化模型，在后端同时配置 `LLM_API_BASE_URL`（服务的版本化基础地址，例如 `https://api.example.com/v1`）、`LLM_API_KEY` 和 `LLM_MODEL`。该模型须支持 Chat Completions 的 `response_format.json_schema`。
 
-搜索和发现入口目前没有访问控制或限流，只供本机开发；公开部署前需移除调试搜索接口，并为公开接口增加适当的访问控制和限流，防止额度被滥用。本机 Python 安装依赖时若遇到证书路径缺失，可检查系统证书配置；本次在 macOS 上使用 `PIP_CERT=/etc/ssl/cert.pem pip install -r requirements.txt` 完成安装。
+`POST /api/explorations/recap` 从已访问节点及这些节点之间的边整理总结和引用。候选内容较多时，可用模型按原题挑选已有片段，模型不可用时由后端选择。保存后的探索和星星存放在当前浏览器。
+
+部署时设置 `APP_ENV=production`，关闭调试搜索并启用 API 限流。若前后端使用不同域名，后端按实际前端源配置 `CORS_ALLOW_ORIGINS`。变量和验收步骤见[部署指南](docs/deploy-frontend-guide.md)。本机 Python 安装依赖时若遇到证书路径缺失，可检查系统证书配置。本次在 macOS 上使用 `PIP_CERT=/etc/ssl/cert.pem pip install -r requirements.txt` 安装。
 
 首日状态与待确认事项见 [开发首日记录](docs/day-01-backend-notes.md)。
 

@@ -55,7 +55,7 @@
   - `retrievedAt`: ISO-8601 字符串
 
 ### 2.3 `POST /api/explorations/start`
-从认知卡片或主动搜索进入探索工作台，生成初始图谱（根节点 + 3–5 个高价值方向）。
+从认知卡片或主动搜索进入探索工作台，生成根节点及 1–3 个有来源的分支。没有可用摘要时返回 `EMPTY_RESULT`。
 - **请求体**：
   ```json
   {
@@ -118,10 +118,12 @@
   ```
 - **响应 `data`**：
   - `summary`: 回归原始主题的新增理解总结（不含未访问节点）
-  - `keyTakeaways`: `string[]`（2–4 条）
+  - `keyTakeaways`: `string[]`（最多 4 条，材料不足时按实际条数返回）
   - `openQuestions`: `string[]`（仍未解决或缺乏证据的待核实问题）
   - `sourceIds`: `string[]`
   - `evidenceNotice?`: 若全部为摘要级或依据有限，给出明确标注
+
+`visitedNodes` 最多 25 条，每条摘要最多 200 个字符。`visitedEdges` 的两端必须都在提交的节点中，节点引用的来源须包含在 `sources` 中。返回的引用只来自所选的已访问内容。总结阶段不会重新检索。
 
 ---
 
@@ -130,8 +132,8 @@
 1. **`NO_NEW_KNOWLEDGE` 表达方式**：采用正常业务响应 `ok: true` + `data.status = "no_new_knowledge"`，并可携带 `weakSuggestions` 与 `message`。
 2. **`expand` 统一入口**：横向（`lateral`）、纵向（`vertical`）、盲区（`blindspot`）共用 `POST /api/explorations/expand`（可选附带 `focusHint`）。
 3. **初始图谱资料回退模式**：`start` 响应通过 `meta.generation?: 'ai' | 'sources'` 显式标注；`'sources'` 回退分支的边 `novelty` 置空，不计入点星增量条件。
-4. **`sourceCoverage` 覆盖 `'metadata'`**：覆盖纯元信息来源（无正文/摘要）场景；`Source.access` 为 `'summary' | 'full' | 'metadata'`，`author` 缺失时置 `null`。
+4. **来源覆盖**：`Source.access` 支持 `'summary' | 'full' | 'metadata'`，`author` 缺失时置 `null`。初始图谱当前使用搜索摘要，纯元信息资料可在发现页展示，无法单独生成初始图谱。初始图谱响应类型保留 `'metadata'` 供后续能力使用。
 5. **F1 请求体长度上限**：`existingNodes` / `visitedNodes` 最多 **25 条**，单条 `summary` 最多 **200 个字符**，`existingSourceIds` 最多 **300 条**（前端优先保留 `rootId`、`targetNodeId` 及最近路径节点，两端已严格同步）。
 6. **F2 跨分支节点复用与稳定 ID**：后端通过 `reuseNodeId` 与 `Node.id` 稳定标识复用已有概念；前端保留原节点画布坐标不重绘，同时去重合并新增的 `sourceIds`、`domains`、`conditions` 与 `blindSpot`。
 7. **F3 前后端超时与重试配对**：后端单次上游搜索超时 `9s` + 模型调用超时 `12s`；前端 `fetch` 超时定为 `health 8s / discover 15s / start 32s / expand 35s / recap 25s`（保留约 10s 级联与网络冗余）。
-8. **F4 部署架构与安全收口**：确定采用**轻量化前后端分离部署（前端 Vercel / Cloudflare Pages + 后端独立域名）**；前端生产环境变量配置 `VITE_API_MODE=live` 与 `VITE_API_BASE_URL`；后端须配置受控 `CORSMiddleware` 白名单（`CORS_ALLOW_ORIGINS`），并在公网开放前移除 `/api/search` 调试口及增加基础限流。
+8. **F4 部署架构与安全收口**：分离部署使用独立的前端和 API HTTPS 域名，实际域名待配置。前端设置 `VITE_API_MODE=live` 与 `VITE_API_BASE_URL`，后端以 `APP_ENV=production` 启用入口限流并关闭 `/api/search`，通过 `CORS_ALLOW_ORIGINS` 允许前端域名。也可按部署指南走同源反代。

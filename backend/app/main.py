@@ -9,14 +9,17 @@ from typing import Literal
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, Query, Request
+from fastapi import APIRouter, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from .deploy import ApiRateLimit, configured_origins, positive_setting
 from .expand import ExpandRequest, create_expansion, expansion_query
 from .graph import create_initial_graph
 from .model import ModelError
+from .recap import RecapRequest, create_recap
 from .zhihu import SearchError, hot_list, search
 
 load_dotenv()
@@ -33,7 +36,13 @@ async def lifespan(app: FastAPI):
         yield
 
 
-app = FastAPI(title="知脉知识引擎", lifespan=lifespan)
+router = APIRouter()
+RATE_LIMITED_ROUTES = {
+    ("GET", "/api/discover"),
+    ("POST", "/api/explorations/start"),
+    ("POST", "/api/explorations/expand"),
+    ("POST", "/api/explorations/recap"),
+}
 
 
 class StartRequest(BaseModel):
@@ -47,12 +56,11 @@ def error(code: str, message: str, status: int, retryable: bool = False) -> JSON
     return JSONResponse(status_code=status, content={"ok": False, "error": {"code": code, "message": message, "retryable": retryable}})
 
 
-@app.exception_handler(RequestValidationError)
 async def validation_error(_request: Request, _exc: RequestValidationError):
     return error("INVALID_INPUT", "请求无效，请检查输入长度、数量及节点引用。", 422)
 
 
-@app.get("/api/health")
+@router.get("/api/health")
 async def health(request: Request):
     return {"ok": True, "data": {"status": "ok", "capabilities": {
         "zhihuSearch": bool(getattr(request.app.state, "search_verified", False)),
@@ -60,7 +68,6 @@ async def health(request: Request):
     }, "timestamp": datetime.now(timezone.utc).isoformat()}}
 
 
-@app.get("/api/search")
 async def search_sources(request: Request, q: str = Query(min_length=1, max_length=200), limit: int = Query(default=10, ge=1, le=10)):
     """开发期来源检查入口。"""
     query = q.strip()
@@ -85,7 +92,7 @@ async def retrieve_sources(request: Request, query: str, secret: str, limit: int
     return sources
 
 
-@app.get("/api/discover")
+@router.get("/api/discover")
 async def discover(request: Request, category: str | None = None, limit: int = Query(default=8, ge=1, le=12)):
     if category and category.strip():
         return error("INVALID_INPUT", "当前热榜暂不支持按分类筛选。", 422)
@@ -117,7 +124,7 @@ async def discover(request: Request, category: str | None = None, limit: int = Q
     return {"ok": True, "data": data}
 
 
-@app.post('/api/explorations/start')
+@router.post('/api/explorations/start')
 async def start_exploration(request: Request, body: StartRequest):
     topic = body.topic.strip()
     if not topic:
@@ -133,7 +140,7 @@ async def start_exploration(request: Request, body: StartRequest):
     return {'ok': True, 'data': graph}
 
 
-@app.post("/api/explorations/expand")
+@router.post("/api/explorations/expand")
 async def expand_exploration(request: Request, body: ExpandRequest):
     secret = os.getenv("ZHIHU_ACCESS_SECRET", "").strip()
     try:
@@ -142,3 +149,51 @@ async def expand_exploration(request: Request, body: ExpandRequest):
     except (SearchError, ModelError) as exc:
         return error(exc.code, str(exc), exc.status, exc.retryable)
     return {"ok": True, "data": patch}
+
+
+@router.post("/api/explorations/recap")
+async def recap_exploration(request: Request, body: RecapRequest):
+    secret = os.getenv("ZHIHU_ACCESS_SECRET", "").strip()
+    recap = await create_recap(body, secret, request.app.state.http_client)
+    return {"ok": True, "data": recap}
+
+
+def create_app() -> FastAPI:
+    api = FastAPI(title="知脉知识引擎", lifespan=lifespan)
+    api.add_exception_handler(RequestValidationError, validation_error)
+    api.include_router(router)
+
+    if os.getenv("APP_ENV", "development").strip().lower() == "production":
+        limiter = ApiRateLimit(
+            requests=positive_setting("API_RATE_LIMIT_REQUESTS", 30),
+            window_seconds=positive_setting("API_RATE_LIMIT_WINDOW_SECONDS", 60),
+        )
+
+        @api.middleware("http")
+        async def limit_public_requests(request: Request, call_next):
+            if (request.method, request.url.path) in RATE_LIMITED_ROUTES:
+                # The server resolves proxy identity; raw forwarding headers are untrusted here.
+                host = request.client.host if request.client else "unknown"
+                retry_after = limiter.retry_after(host)
+                if retry_after is not None:
+                    response = error("RATE_LIMITED", "请求过于频繁，请稍后重试。", 429, True)
+                    response.headers["Retry-After"] = str(retry_after)
+                    return response
+            return await call_next(request)
+    else:
+        api.add_api_route("/api/search", search_sources, methods=["GET"])
+
+    # Register CORS last to wrap rate-limit responses and handle preflights first.
+    origins = configured_origins()
+    if origins:
+        api.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type"],
+            expose_headers=["Retry-After"],
+        )
+    return api
+
+
+app = create_app()

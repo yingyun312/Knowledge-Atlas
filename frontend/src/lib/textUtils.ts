@@ -7,35 +7,40 @@ const NAMED_ENTITIES: Record<string, string> = {
   nbsp: ' ',
 };
 
+const BLOCK_TAGS = new Set(['p', 'div', 'li', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+const DISPLAY_TAGS = new Set([
+  ...BLOCK_TAGS, 'a', 'b', 'br', 'code', 'em', 'i', 'img', 'mark', 'ol', 'pre', 's',
+  'small', 'span', 'strong', 'sub', 'sup', 'u', 'ul',
+]);
+
 /**
- * Safely strip HTML markup (such as Zhihu search `<em>` highlights or `<br>`),
- * decode common HTML/numeric entities without DOM injection, and collapse whitespace.
+ * Clean common HTML formatting from source text and decode supported entities for display.
  */
 export function sanitizeDisplayText(raw: string | null | undefined): string {
   if (!raw) return '';
 
-  const withBreaks = raw
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<\/(?:p|div|li|h[1-6]|blockquote)>/gi, ' ');
-
-  const stripped = withBreaks.replace(/<[^>]+>/g, '');
+  const stripped = raw.replace(
+    /<(\/?)([a-z][a-z0-9-]*)(?:\s+[\w:-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>\x60]+))*\s*\/?>/gi,
+    (markup, closing: string, name: string) => {
+      const tag = name.toLowerCase();
+      if (!DISPLAY_TAGS.has(tag)) return markup;
+      return tag === 'br' || (closing && BLOCK_TAGS.has(tag)) ? ' ' : '';
+    },
+  );
 
   const decoded = stripped.replace(
-    /&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos|nbsp);/g,
+    /&(#(?:[xX][0-9a-fA-F]+|\d+)|amp|lt|gt|quot|apos|nbsp);/g,
     (full, entity: string) => {
       const lower = entity.toLowerCase();
       if (lower in NAMED_ENTITIES) {
         return NAMED_ENTITIES[lower];
       }
-      if (lower.startsWith('#x')) {
-        const code = Number.parseInt(lower.slice(2), 16);
-        return Number.isFinite(code) ? String.fromCodePoint(code) : full;
+      const isHex = lower.startsWith('#x');
+      const code = Number.parseInt(lower.slice(isHex ? 2 : 1), isHex ? 16 : 10);
+      if (!Number.isInteger(code) || code < 1 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+        return full;
       }
-      if (lower.startsWith('#')) {
-        const code = Number.parseInt(lower.slice(1), 10);
-        return Number.isFinite(code) ? String.fromCodePoint(code) : full;
-      }
-      return full;
+      return String.fromCodePoint(code);
     },
   );
 

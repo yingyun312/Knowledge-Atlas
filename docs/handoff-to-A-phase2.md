@@ -6,14 +6,13 @@
 
 ---
 
-## 0. 2026-11-25 进度同步与 A 侧剩余待办（仅剩 3 项）
+## 0. 2026-11-25 进度同步与剩余验收
 
-在 `205765c` 中，A 已顺利完成 **P0（独立 `LLM_*` JSON Schema 结构化输出）** 与 **P1（`POST /api/explorations/expand`）**，且 V1 契约 F1–F4 已全部冻结（主案例定稿为 **「AI 编程能否显著提效」**；部署选定 **Vercel / Cloudflare Pages + 后端独立域名** 前后端分离方案；前端 `discover/start/expand/recap` 超时已调优为 `15s/32s/35s/25s`）。
+- 动态扩展和回归总结已接通。非预设题已完成真实扩展、总结及星空恢复。独立模型适配器已实现，真实调用仍待配置。
+- 主案例「AI 编程能否显著提效」已通过横向、纵向两步的真实 API 抽测。盲区检索作为单独用例验收，详见[演示脚本](qa-and-demo-kit.md)。
+- 后端已提供生产模式、跨域白名单和基础限流。待确定前后端实际 HTTPS 域名并验收公网预览，详见[部署指南](deploy-frontend-guide.md)。
 
-接下来 A 侧仅需收口以下 **3 项**：
-1. **实现 `POST /api/explorations/recap`（P2）**：严格依据前端传来的 `visitedNodes`、`visitedEdges`、`sources` 生成回归总结、关键收获、开放问题及摘要级 `evidenceNotice`。
-2. **分离部署所需的后端配置（P3）**：在 `backend/app/main.py` 增加受控 `CORSMiddleware`（读取 `CORS_ALLOW_ORIGINS` 环境变量允许前端生产域名跨域，参考 [deploy-frontend-guide.md](deploy-frontend-guide.md)），并在公网部署前移除或关闭 `/api/search` 调试入口、补充基础限流。
-3. **主案例真实联调与文档核对**：使用真实密钥围绕已定稿主案例 **「AI 编程能否显著提效」** 复测连续两次扩展（含跨学科横向 + 盲区检索）及 `recap`，并核对补齐 [product-plan-draft.md](product-plan-draft.md) 第 5.2 节 `[待 A 核对]` 技术能力边界。
+以下各节保留早期交接要求供验收参考，接口字段以 V1 契约为准。
 
 ---
 
@@ -26,9 +25,9 @@
 
 ---
 
-## 2. 需双方立即拍板冻结的最后 4 项契约细节
+## 2. 首轮交接的 4 项契约核对
 
-为确保 11/26 正式冻结契约后不再反复返工，请 A 核对以下 4 项默认值（**无异议回复 OK 即可，需调整请直接改数**）：
+下表记录首轮前端提案。调整后的上限、超时和部署配置见[接口契约](../contracts/api-contract.v1.md)。
 
 | 编号 | 待冻结项 | B 侧当前建议与前端已实现行为 | 请 A 确认 |
 | --- | --- | --- | --- |
@@ -177,7 +176,7 @@
 
 ## 4. 本地 Live 全链路联调快速步骤
 
-A 补齐 `P0–P2` 后，按以下步骤本地联调：
+检查后端和知乎凭证后，按以下步骤本地联调：
 1. **A 启动后端**：`cd backend` → 配置 `backend/.env`（含 `ZHIHU_ACCESS_SECRET` 及模型密钥）→ `uvicorn app.main:app --reload`（默认 `http://127.0.0.1:8000`）。
 2. **B 启动前端**：`cd frontend && npm run dev`（`http://localhost:5173`，Vite 自动将 `/api` 代理至 `8000`），在页面顶栏下拉框从 `Mock` 切换为 **`Live 真实后端 (/api)`**。
 3. **逐项验通**：

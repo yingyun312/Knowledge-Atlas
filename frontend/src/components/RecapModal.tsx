@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, Sparkles, CheckCircle2, AlertCircle } from 'lucide-react';
 import type {
   Exploration,
@@ -33,6 +33,7 @@ export function RecapModal({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedResult, setSavedResult] = useState<{ isUpdate: boolean } | null>(null);
+  const initialRecapRequested = useRef(false);
 
   const loadRecap = async () => {
     setLoading(true);
@@ -48,7 +49,8 @@ export function RecapModal({
   };
 
   useEffect(() => {
-    if (eligibility.eligible) {
+    if (eligibility.eligible && !initialRecapRequested.current) {
+      initialRecapRequested.current = true;
       void loadRecap();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

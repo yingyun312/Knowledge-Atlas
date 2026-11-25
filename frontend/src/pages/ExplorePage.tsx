@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   Controls,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
-  applyNodeChanges,
   useReactFlow,
   type Edge,
   type Node,
@@ -61,6 +60,7 @@ const edgeTypes = { connectionEdge: ConnectionEdge };
 interface ExplorePageProps {
   exploration: Exploration | null;
   starredIds: Set<string>;
+  getActiveExploration: () => Exploration | null;
   onUpdateExploration: (next: Exploration) => void;
   onBackToDiscover: () => void;
   onStartNewTopic: (topic: string, entry: 'weak_suggestion' | 'new_topic') => void;
@@ -71,6 +71,7 @@ interface ExplorePageProps {
 function WorkbenchInner({
   exploration,
   starredIds,
+  getActiveExploration,
   onUpdateExploration,
   onBackToDiscover,
   onStartNewTopic,
@@ -93,10 +94,18 @@ function WorkbenchInner({
   const [recapOpen, setRecapOpen] = useState(false);
   const [newTopicOpen, setNewTopicOpen] = useState(false);
   const [collapsedNodeIds, setCollapsedNodeIds] = useState<Set<string>>(() => new Set());
+  const mounted = useRef(false);
+  const expandInFlight = useRef(false);
 
-  useEffect(() => {
-    setCollapsedNodeIds(new Set());
-  }, [exploration?.id]);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  const getCurrentExploration = useCallback(() => {
+    const current = getActiveExploration();
+    return current?.id === exploration?.id ? current : null;
+  }, [exploration?.id, getActiveExploration]);
 
   const activeSelection = useMemo(() => {
     if (!exploration) return null;
@@ -119,26 +128,27 @@ function WorkbenchInner({
 
   const handleSelectNode = useCallback(
     (nodeId: string) => {
-      if (!exploration) return;
+      const current = getCurrentExploration();
+      if (!current) return;
       setSelection({ kind: 'node', id: nodeId });
       setMobileDetailCollapsed(false);
       setMobileLeftOpen(false);
 
-      const visited = exploration.visitedNodeIds.includes(nodeId)
-        ? exploration.visitedNodeIds
-        : [...exploration.visitedNodeIds, nodeId];
-      const lastPath = exploration.pathNodeIds[exploration.pathNodeIds.length - 1];
+      const visited = current.visitedNodeIds.includes(nodeId)
+        ? current.visitedNodeIds
+        : [...current.visitedNodeIds, nodeId];
+      const lastPath = current.pathNodeIds[current.pathNodeIds.length - 1];
       const path =
-        lastPath === nodeId ? exploration.pathNodeIds : [...exploration.pathNodeIds, nodeId];
+        lastPath === nodeId ? current.pathNodeIds : [...current.pathNodeIds, nodeId];
 
       onUpdateExploration({
-        ...exploration,
+        ...current,
         activeNodeId: nodeId,
         visitedNodeIds: visited,
         pathNodeIds: path,
       });
     },
-    [exploration, onUpdateExploration],
+    [getCurrentExploration, onUpdateExploration],
   );
 
   const handleSelectEdge = useCallback((edgeId: string) => {
@@ -159,8 +169,9 @@ function WorkbenchInner({
   }, [exploration, handleSelectNode, setCenter, fitView]);
 
   const handleStepBack = useCallback(() => {
-    if (!exploration || exploration.pathNodeIds.length <= 1) return;
-    const nextPath = exploration.pathNodeIds.slice(0, -1);
+    const current = getCurrentExploration();
+    if (!current || current.pathNodeIds.length <= 1) return;
+    const nextPath = current.pathNodeIds.slice(0, -1);
     const prevNodeId = nextPath[nextPath.length - 1];
     setSelection({ kind: 'node', id: prevNodeId });
     setMobileDetailCollapsed(false);
@@ -171,16 +182,16 @@ function WorkbenchInner({
       return next;
     });
     onUpdateExploration({
-      ...exploration,
+      ...current,
       activeNodeId: prevNodeId,
       pathNodeIds: nextPath,
     });
-    const pos = exploration.nodePositions[prevNodeId];
+    const pos = current.nodePositions[prevNodeId];
     if (pos) {
       void setCenter(pos.x + 118, pos.y + 48, { zoom: 1, duration: 280 });
     }
     setStatusMsg('已回退到上一步节点。');
-  }, [exploration, onUpdateExploration, setCenter]);
+  }, [getCurrentExploration, onUpdateExploration, setCenter]);
 
   const toggleCollapseNode = useCallback((nodeId: string) => {
     setCollapsedNodeIds((prev) => {
@@ -198,8 +209,9 @@ function WorkbenchInner({
 
   const handleExpand = useCallback(
     async (targetNodeId: string, direction: ExpandDirection, focusHint?: string) => {
-      if (!exploration || expanding) return;
-      const request = buildExpandRequest(exploration, targetNodeId, direction, focusHint);
+      const current = getCurrentExploration();
+      if (!current || expandInFlight.current) return;
+      const request = buildExpandRequest(current, targetNodeId, direction, focusHint);
       if (!request) {
         setStatusMsg('当前节点已不在图谱中，请重新选择要扩展的节点。');
         return;
@@ -211,12 +223,16 @@ function WorkbenchInner({
             ? '沿认知盲区深入检索'
             : '纵向机制深入';
 
+      expandInFlight.current = true;
       setExpanding(direction);
       setLastRetry(null);
       setStatusMsg(`正在执行「${dirText}」并检索真实来源…`);
 
       const res = await apiExpandExploration(request);
-
+      expandInFlight.current = false;
+      if (!mounted.current) return;
+      const latest = getCurrentExploration();
+      if (!latest) return;
       setExpanding(null);
 
       if (!res.ok) {
@@ -230,7 +246,7 @@ function WorkbenchInner({
       if (res.data.status === 'no_new_knowledge') {
         // Still merge weak suggestions if any, without mutating nodes/edges
         if ((res.data.weakSuggestions ?? []).length > 0) {
-          const merged = mergeExpandPatch(exploration, targetNodeId, res.data);
+          const merged = mergeExpandPatch(latest, targetNodeId, res.data);
           onUpdateExploration(merged.exploration);
         }
         setStatusMsg(
@@ -239,7 +255,7 @@ function WorkbenchInner({
         return;
       }
 
-      const merged = mergeExpandPatch(exploration, targetNodeId, res.data);
+      const merged = mergeExpandPatch(latest, targetNodeId, res.data);
       onUpdateExploration(merged.exploration);
       setStatusMsg(
         `${dirText}完成：新增 ${merged.addedNodeCount} 个节点、${merged.addedEdgeCount} 条关系` +
@@ -248,7 +264,7 @@ function WorkbenchInner({
           '，旧节点位置已保留。',
       );
     },
-    [exploration, expanding, onUpdateExploration],
+    [getCurrentExploration, onUpdateExploration],
   );
 
   const hiddenNodeIds = useMemo(() => {
@@ -295,17 +311,25 @@ function WorkbenchInner({
 
   const handleNodesChange = useCallback(
     (changes: NodeChange<Node<AtlasNodeData>>[]) => {
-      if (!exploration) return;
-      const moved = changes.some((c) => c.type === 'position' && c.position);
-      if (!moved) return;
-      const updatedRf = applyNodeChanges(changes, rfNodes);
-      const nextPositions = { ...exploration.nodePositions };
-      for (const n of updatedRf) {
-        nextPositions[n.id] = { x: Math.round(n.position.x), y: Math.round(n.position.y) };
+      const current = getCurrentExploration();
+      if (!current) return;
+      const moved = changes.flatMap((change) => {
+        if (change.type !== 'position' || !change.position || !current.nodePositions[change.id]) {
+          return [];
+        }
+        return [[change.id, {
+          x: Math.round(change.position.x),
+          y: Math.round(change.position.y),
+        }] as const];
+      });
+      if (moved.length) {
+        onUpdateExploration({
+          ...current,
+          nodePositions: { ...current.nodePositions, ...Object.fromEntries(moved) },
+        });
       }
-      onUpdateExploration({ ...exploration, nodePositions: nextPositions });
     },
-    [exploration, rfNodes, onUpdateExploration],
+    [getCurrentExploration, onUpdateExploration],
   );
 
   if (!exploration) {
