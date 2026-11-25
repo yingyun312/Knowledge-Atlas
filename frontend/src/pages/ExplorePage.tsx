@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Background,
   Controls,
@@ -19,6 +19,8 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   BookmarkCheck,
+  ChevronDown,
+  ChevronRight,
   Compass,
   List,
   Loader2,
@@ -27,6 +29,7 @@ import {
   PanelLeftOpen,
   Plus,
   RefreshCw,
+  Undo2,
 } from 'lucide-react';
 import type {
   ExpandDirection,
@@ -34,8 +37,14 @@ import type {
   Star,
 } from '../types/atlas';
 import { apiExpandExploration } from '../lib/apiClient';
-import { buildExpandRequest, mergeExpandPatch } from '../lib/graphEngine';
+import {
+  buildExpandRequest,
+  countDirectDescendants,
+  getHiddenSubtreeIds,
+  mergeExpandPatch,
+} from '../lib/graphEngine';
 import { EVIDENCE_STATE_META, NODE_TYPE_LABELS, RELATION_LABELS } from '../lib/labels';
+import { sanitizeDisplayText } from '../lib/textUtils';
 import {
   ConnectionEdge,
   KnowledgeNodeCard,
@@ -44,6 +53,7 @@ import {
 } from '../components/GraphNodesAndEdges';
 import { SourceList } from '../components/SourceList';
 import { RecapModal } from '../components/RecapModal';
+import { NewTopicModal } from '../components/NewTopicModal';
 
 const nodeTypes = { atlasNode: KnowledgeNodeCard };
 const edgeTypes = { connectionEdge: ConnectionEdge };
@@ -81,6 +91,12 @@ function WorkbenchInner({
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
   const [mobileDetailCollapsed, setMobileDetailCollapsed] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
+  const [newTopicOpen, setNewTopicOpen] = useState(false);
+  const [collapsedNodeIds, setCollapsedNodeIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    setCollapsedNodeIds(new Set());
+  }, [exploration?.id]);
 
   const activeSelection = useMemo(() => {
     if (!exploration) return null;
@@ -142,6 +158,44 @@ function WorkbenchInner({
     setStatusMsg('已定位回原始根问题，可在右侧查看汇总与新增理解。');
   }, [exploration, handleSelectNode, setCenter, fitView]);
 
+  const handleStepBack = useCallback(() => {
+    if (!exploration || exploration.pathNodeIds.length <= 1) return;
+    const nextPath = exploration.pathNodeIds.slice(0, -1);
+    const prevNodeId = nextPath[nextPath.length - 1];
+    setSelection({ kind: 'node', id: prevNodeId });
+    setMobileDetailCollapsed(false);
+    setCollapsedNodeIds((prev) => {
+      if (!prev.has(prevNodeId)) return prev;
+      const next = new Set(prev);
+      next.delete(prevNodeId);
+      return next;
+    });
+    onUpdateExploration({
+      ...exploration,
+      activeNodeId: prevNodeId,
+      pathNodeIds: nextPath,
+    });
+    const pos = exploration.nodePositions[prevNodeId];
+    if (pos) {
+      void setCenter(pos.x + 118, pos.y + 48, { zoom: 1, duration: 280 });
+    }
+    setStatusMsg('已回退到上一步节点。');
+  }, [exploration, onUpdateExploration, setCenter]);
+
+  const toggleCollapseNode = useCallback((nodeId: string) => {
+    setCollapsedNodeIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeId)) {
+        next.delete(nodeId);
+        setStatusMsg('已展开该节点的下游分支。');
+      } else {
+        next.add(nodeId);
+        setStatusMsg('已收起该节点的下游分支（可在详情栏随时恢复）。');
+      }
+      return next;
+    });
+  }, []);
+
   const handleExpand = useCallback(
     async (targetNodeId: string, direction: ExpandDirection, focusHint?: string) => {
       if (!exploration || expanding) return;
@@ -197,35 +251,47 @@ function WorkbenchInner({
     [exploration, expanding, onUpdateExploration],
   );
 
+  const hiddenNodeIds = useMemo(() => {
+    if (!exploration) return new Set<string>();
+    return getHiddenSubtreeIds(exploration.graph, collapsedNodeIds);
+  }, [exploration, collapsedNodeIds]);
+
   const rfNodes: Node<AtlasNodeData>[] = useMemo(() => {
     if (!exploration) return [];
-    return exploration.graph.nodes.map((n) => ({
-      id: n.id,
-      type: 'atlasNode',
-      position: exploration.nodePositions[n.id] ?? { x: 40, y: 120 },
-      data: {
-        node: n,
-        isRoot: n.id === exploration.graph.rootId,
-        isVisited: exploration.visitedNodeIds.includes(n.id),
-        isSelected: activeSelection?.kind === 'node' && activeSelection.id === n.id,
-      },
-    }));
-  }, [exploration, activeSelection]);
+    return exploration.graph.nodes
+      .filter((n) => !hiddenNodeIds.has(n.id))
+      .map((n) => ({
+        id: n.id,
+        type: 'atlasNode',
+        position: exploration.nodePositions[n.id] ?? { x: 40, y: 120 },
+        data: {
+          node: n,
+          isRoot: n.id === exploration.graph.rootId,
+          isVisited: exploration.visitedNodeIds.includes(n.id),
+          isSelected: activeSelection?.kind === 'node' && activeSelection.id === n.id,
+          collapsedChildCount: collapsedNodeIds.has(n.id)
+            ? countDirectDescendants(exploration.graph, n.id)
+            : 0,
+        },
+      }));
+  }, [exploration, activeSelection, hiddenNodeIds, collapsedNodeIds]);
 
   const rfEdges: Edge<AtlasEdgeData>[] = useMemo(() => {
     if (!exploration) return [];
-    return exploration.graph.edges.map((e) => ({
-      id: e.id,
-      source: e.from,
-      target: e.to,
-      type: 'connectionEdge',
-      data: {
-        edge: e,
-        isSelected: activeSelection?.kind === 'edge' && activeSelection.id === e.id,
-        onSelectEdge: handleSelectEdge,
-      },
-    }));
-  }, [exploration, activeSelection, handleSelectEdge]);
+    return exploration.graph.edges
+      .filter((e) => !hiddenNodeIds.has(e.from) && !hiddenNodeIds.has(e.to))
+      .map((e) => ({
+        id: e.id,
+        source: e.from,
+        target: e.to,
+        type: 'connectionEdge',
+        data: {
+          edge: e,
+          isSelected: activeSelection?.kind === 'edge' && activeSelection.id === e.id,
+          onSelectEdge: handleSelectEdge,
+        },
+      }));
+  }, [exploration, activeSelection, handleSelectEdge, hiddenNodeIds]);
 
   const handleNodesChange = useCallback(
     (changes: NodeChange<Node<AtlasNodeData>>[]) => {
@@ -274,12 +340,13 @@ function WorkbenchInner({
       ? exploration.graph.edges.find((e) => e.id === activeSelection.id) ?? null
       : null;
 
-  const handlePromptNewTopic = () => {
-    const input = window.prompt('输入要独立开启的新探索主题（不会覆盖当前探索记录）：');
-    if (input && input.trim().length >= 2) {
-      onStartNewTopic(input.trim(), 'new_topic');
-    }
-  };
+  const nonRootVisitedNodes = exploration.graph.nodes.filter(
+    (n) => n.id !== exploration.graph.rootId && exploration.visitedNodeIds.includes(n.id),
+  );
+  const selectedDescendantCount = selectedNode
+    ? countDirectDescendants(exploration.graph, selectedNode.id)
+    : 0;
+  const isSelectedCollapsed = selectedNode ? collapsedNodeIds.has(selectedNode.id) : false;
 
   return (
     <main className="workbench">
@@ -296,7 +363,7 @@ function WorkbenchInner({
           title="点击定位根问题并查看新增理解"
         >
           <span className="wb-anchor-tag">原始主题</span>
-          <span className="wb-anchor-title">{rootNode?.title}</span>
+          <span className="wb-anchor-title">{sanitizeDisplayText(rootNode?.title)}</span>
         </button>
 
         <div className="wb-actions">
@@ -307,10 +374,19 @@ function WorkbenchInner({
           >
             <PanelLeftOpen size={14} /> 路径
           </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={exploration.pathNodeIds.length <= 1}
+            onClick={handleStepBack}
+            title="回退到上一个浏览节点"
+          >
+            <Undo2 size={14} /> 上一步
+          </button>
           <button type="button" className="btn btn-sm" onClick={handleFocusRoot}>
             <Anchor size={14} /> 回到根问题
           </button>
-          <button type="button" className="btn btn-sm" onClick={handlePromptNewTopic}>
+          <button type="button" className="btn btn-sm" onClick={() => setNewTopicOpen(true)}>
             <Plus size={14} /> 新建主题
           </button>
           <button
@@ -355,7 +431,7 @@ function WorkbenchInner({
                 >
                   <span>{idx === 0 ? '⚓' : '↳'}</span>
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {node.title}
+                    {sanitizeDisplayText(node.title)}
                   </span>
                 </button>
               );
@@ -563,12 +639,83 @@ function WorkbenchInner({
                   ))}
                 </div>
                 <h3 style={{ margin: '0 0 8px', fontSize: 17, lineHeight: 1.4 }}>
-                  {selectedNode.title}
+                  {sanitizeDisplayText(selectedNode.title)}
                 </h3>
                 <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>
-                  {selectedNode.summary}
+                  {sanitizeDisplayText(selectedNode.summary)}
                 </p>
               </div>
+
+              {selectedDescendantCount > 0 && (
+                <div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ width: '100%' }}
+                    onClick={() => toggleCollapseNode(selectedNode.id)}
+                  >
+                    {isSelectedCollapsed ? (
+                      <>
+                        <ChevronRight size={14} /> 展开下游分支 (+{selectedDescendantCount})
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown size={14} /> 收起下游分支 ({selectedDescendantCount})
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {selectedNode.id === exploration.graph.rootId && nonRootVisitedNodes.length > 0 && (
+                <div className="detail-card">
+                  <strong>本次探索对原题的新增理解（已访问路径）</strong>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, marginBottom: 8 }}>
+                    仅汇集你实际打开过的 {nonRootVisitedNodes.length} 个分支节点：
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {nonRootVisitedNodes.map((vn) => {
+                      const edge = exploration.graph.edges.find((e) => e.to === vn.id);
+                      return (
+                        <div
+                          key={vn.id}
+                          style={{
+                            borderLeft: '2px solid var(--accent-primary)',
+                            paddingLeft: 8,
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSelectNode(vn.id)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              padding: 0,
+                              color: 'var(--accent-primary)',
+                              fontWeight: 600,
+                              fontSize: 13,
+                              cursor: 'pointer',
+                              textAlign: 'left',
+                            }}
+                          >
+                            {sanitizeDisplayText(vn.title)} →
+                          </button>
+                          {edge?.rootReason && (
+                            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                              {edge.rootReason}
+                            </div>
+                          )}
+                          {edge?.novelty && (
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                              新增认知：{edge.novelty}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {selectedNode.conditions && selectedNode.conditions.length > 0 && (
                 <div className="detail-card">
@@ -718,6 +865,16 @@ function WorkbenchInner({
           onGoUniverse={() => {
             setRecapOpen(false);
             onGoUniverse();
+          }}
+        />
+      )}
+
+      {newTopicOpen && (
+        <NewTopicModal
+          onClose={() => setNewTopicOpen(false)}
+          onConfirm={(topic) => {
+            setNewTopicOpen(false);
+            onStartNewTopic(topic, 'new_topic');
           }}
         />
       )}

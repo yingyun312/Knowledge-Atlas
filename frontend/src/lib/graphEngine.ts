@@ -314,3 +314,49 @@ export function buildRecapRequest(exploration: Exploration): RecapExplorationReq
     sources: visitedSources,
   };
 }
+
+/**
+ * Compute node IDs hidden when `collapsedNodeIds` block traversal along outgoing edges.
+ * A node remains visible if ANY directed path from `graph.rootId` reaches it without
+ * traversing an edge whose `from` is in `collapsedNodeIds`. Root is always visible.
+ */
+export function getHiddenSubtreeIds(
+  graph: Graph,
+  collapsedNodeIds: Set<string>,
+): Set<string> {
+  const adj = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    if (!adj.has(edge.from)) adj.set(edge.from, []);
+    adj.get(edge.from)!.push(edge.to);
+  }
+
+  const visible = new Set<string>([graph.rootId]);
+  const queue: string[] = [graph.rootId];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (collapsedNodeIds.has(current)) continue;
+    const neighbors = adj.get(current) ?? [];
+    for (const next of neighbors) {
+      if (!visible.has(next)) {
+        visible.add(next);
+        queue.push(next);
+      }
+    }
+  }
+
+  const hidden = new Set<string>();
+  for (const node of graph.nodes) {
+    if (!visible.has(node.id)) {
+      hidden.add(node.id);
+    }
+  }
+  return hidden;
+}
+
+/**
+ * Count how many downstream nodes would be hidden if `nodeId` alone is collapsed.
+ */
+export function countDirectDescendants(graph: Graph, nodeId: string): number {
+  return getHiddenSubtreeIds(graph, new Set([nodeId])).size;
+}

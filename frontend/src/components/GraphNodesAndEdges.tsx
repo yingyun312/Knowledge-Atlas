@@ -10,17 +10,20 @@ import {
 import { Anchor, CheckCircle2 } from 'lucide-react';
 import type { KnowledgeEdge, KnowledgeNode } from '../types/atlas';
 import { EVIDENCE_STATE_META, NODE_TYPE_LABELS, RELATION_LABELS } from '../lib/labels';
+import { sanitizeDisplayText } from '../lib/textUtils';
 
 export interface AtlasNodeData extends Record<string, unknown> {
   node: KnowledgeNode;
   isRoot: boolean;
   isVisited: boolean;
   isSelected: boolean;
+  collapsedChildCount?: number;
 }
 
 export function KnowledgeNodeCard({ data }: NodeProps) {
-  const { node, isRoot, isVisited, isSelected } = data as AtlasNodeData;
+  const { node, isRoot, isVisited, isSelected, collapsedChildCount } = data as AtlasNodeData;
   const st = EVIDENCE_STATE_META[node.state];
+  const cleanTitle = sanitizeDisplayText(node.title);
 
   const classes = [
     'rf-node-card',
@@ -51,8 +54,8 @@ export function KnowledgeNodeCard({ data }: NodeProps) {
         </span>
       </div>
 
-      <div className="rf-node-title" title={node.title}>
-        {node.title}
+      <div className="rf-node-title" title={cleanTitle}>
+        {cleanTitle}
       </div>
 
       <div className="rf-node-domains">
@@ -61,6 +64,11 @@ export function KnowledgeNodeCard({ data }: NodeProps) {
             {d}
           </span>
         ))}
+        {Boolean(collapsedChildCount && collapsedChildCount > 0) && (
+          <span className="badge badge-limited" style={{ fontSize: 10 }}>
+            +{collapsedChildCount} 已收起
+          </span>
+        )}
       </div>
 
       <Handle type="source" position={Position.Right} style={{ background: '#0F766E' }} />

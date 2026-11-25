@@ -1,6 +1,7 @@
 import { ExternalLink, AlertTriangle } from 'lucide-react';
 import type { Source } from '../types/atlas';
 import { SOURCE_ACCESS_LABELS } from '../lib/labels';
+import { sanitizeDisplayText } from '../lib/textUtils';
 
 interface SourceListProps {
   sources: Source[];
@@ -30,7 +31,7 @@ export function SourceList({
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span>{src.title}</span>
+              <span>{sanitizeDisplayText(src.title)}</span>
               <ExternalLink size={12} style={{ flexShrink: 0 }} />
             </a>
           </div>
@@ -59,7 +60,7 @@ export function SourceList({
 
           {src.snippet && (
             <div style={{ color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              {src.snippet}
+              {sanitizeDisplayText(src.snippet)}
             </div>
           )}
         </div>

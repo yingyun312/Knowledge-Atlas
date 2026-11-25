@@ -7,6 +7,7 @@ import type {
   Star,
 } from './types/atlas';
 import {
+  apiHealth,
   apiStartExploration,
   getApiMode,
   getSimulatedFault,
@@ -38,6 +39,11 @@ export function App() {
   const [mode, setModeState] = useState<ApiMode>(getApiMode());
   const [fault, setFaultState] = useState<SimulatedFault>(getSimulatedFault());
   const [discoverRefreshKey, setDiscoverRefreshKey] = useState(0);
+  const [showDevBar, setShowDevBar] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('debug') === '1';
+  });
+  const [liveHealth, setLiveHealth] = useState<'checking' | 'ok' | 'offline'>('checking');
 
   const starredExplorationIds = useMemo(
     () => new Set(stars.map((s) => s.explorationId)),
@@ -51,6 +57,21 @@ export function App() {
       setStars(loadedStars);
     })();
   }, []);
+
+  // Check backend health whenever running in Live mode
+  useEffect(() => {
+    if (mode !== 'live') return;
+    let cancelled = false;
+    setLiveHealth('checking');
+    void (async () => {
+      const res = await apiHealth();
+      if (cancelled) return;
+      setLiveHealth(res.ok && res.data.status === 'ok' ? 'ok' : 'offline');
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, discoverRefreshKey]);
 
   const navigateTo = async (next: PageTab) => {
     if (page === 'discover' && next !== 'discover') {
@@ -132,6 +153,12 @@ export function App() {
     setModeState(nextMode);
     setStartError(null);
     setDiscoverRefreshKey((k) => k + 1);
+    if (nextMode === 'live') {
+      const isDebug =
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('debug') === '1';
+      setShowDevBar(isDebug);
+    }
   };
 
   const handleFaultChange = (nextFault: SimulatedFault) => {
@@ -167,58 +194,68 @@ export function App() {
     </div>
   );
 
+  const showModeStrip = mode === 'mock' || showDevBar;
+  const liveStatusLabel =
+    liveHealth === 'ok'
+      ? 'Live · 已连接'
+      : liveHealth === 'offline'
+        ? 'Live · 未连后端'
+        : 'Live · 检测中';
+
   return (
     <div className="app-shell">
-      {/* Transparent Data-Source & QA Strip */}
-      <div className="mode-strip">
-        <div className="mode-strip-left">
-          <span>
-            数据接入模式：
-            <strong style={{ color: mode === 'mock' ? '#FCD34D' : '#6EE7B7', marginLeft: 4 }}>
-              {mode === 'mock' ? 'Mock 联调模式（非真实知乎 API）' : 'Live 真实后端 API 模式'}
-            </strong>
-          </span>
-        </div>
-        <div className="mode-strip-controls">
-          <label htmlFor="apiModeSelect">接口模式</label>
-          <select
-            id="apiModeSelect"
-            className="mode-select"
-            value={mode}
-            onChange={(e) => handleModeChange(e.target.value as ApiMode)}
-          >
-            <option value="mock">Mock 联调模式</option>
-            <option value="live">Live 真实后端 (/api)</option>
-          </select>
+      {/* Transparent Data-Source & QA Strip (shown in mock mode or when toggled) */}
+      {showModeStrip && (
+        <div className="mode-strip">
+          <div className="mode-strip-left">
+            <span>
+              数据接入模式：
+              <strong style={{ color: mode === 'mock' ? '#FCD34D' : '#6EE7B7', marginLeft: 4 }}>
+                {mode === 'mock' ? 'Mock 联调模式（非真实知乎 API）' : 'Live 真实后端 API 模式'}
+              </strong>
+            </span>
+          </div>
+          <div className="mode-strip-controls">
+            <label htmlFor="apiModeSelect">接口模式</label>
+            <select
+              id="apiModeSelect"
+              className="mode-select"
+              value={mode}
+              onChange={(e) => handleModeChange(e.target.value as ApiMode)}
+            >
+              <option value="mock">Mock 联调模式</option>
+              <option value="live">Live 真实后端 (/api)</option>
+            </select>
 
-          {mode === 'mock' && (
-            <>
-              <label htmlFor="faultSelect">异常模拟</label>
-              <select
-                id="faultSelect"
-                className="mode-select"
-                value={fault}
-                onChange={(e) => handleFaultChange(e.target.value as SimulatedFault)}
-              >
-                <option value="none">正常返回</option>
-                <option value="no_new_knowledge">无新增知识</option>
-                <option value="empty_result">搜索空结果</option>
-                <option value="timeout">接口超时</option>
-                <option value="rate_limited">额度受限</option>
-                <option value="upstream_unavailable">上游不可用</option>
-              </select>
-            </>
-          )}
+            {mode === 'mock' && (
+              <>
+                <label htmlFor="faultSelect">异常模拟</label>
+                <select
+                  id="faultSelect"
+                  className="mode-select"
+                  value={fault}
+                  onChange={(e) => handleFaultChange(e.target.value as SimulatedFault)}
+                >
+                  <option value="none">正常返回</option>
+                  <option value="no_new_knowledge">无新增知识</option>
+                  <option value="empty_result">搜索空结果</option>
+                  <option value="timeout">接口超时</option>
+                  <option value="rate_limited">额度受限</option>
+                  <option value="upstream_unavailable">上游不可用</option>
+                </select>
+              </>
+            )}
 
-          <button
-            type="button"
-            className="mode-select"
-            onClick={() => void handleResetLocal()}
-          >
-            清空本地星空
-          </button>
+            <button
+              type="button"
+              className="mode-select"
+              onClick={() => void handleResetLocal()}
+            >
+              清空本地星空
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Global Top Navigation (Discover / Explore / My Universe) */}
       <header className="topnav">
@@ -255,13 +292,26 @@ export function App() {
           </button>
         </nav>
 
-        <button
-          type="button"
-          className="star-counter-btn"
-          onClick={() => void navigateTo('universe')}
-        >
-          ★ {stars.length} 颗星
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {mode === 'live' && (
+            <button
+              type="button"
+              className={`live-status-pill ${liveHealth}`}
+              onClick={() => setShowDevBar((v) => !v)}
+              title="点击展开或收起调试模式切换栏"
+            >
+              <span className="live-dot" aria-hidden="true" />
+              <span>{liveStatusLabel}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="star-counter-btn"
+            onClick={() => void navigateTo('universe')}
+          >
+            ★ {stars.length} 颗星
+          </button>
+        </div>
       </header>
 
       {page === 'discover' && (

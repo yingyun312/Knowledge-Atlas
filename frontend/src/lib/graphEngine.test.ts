@@ -3,7 +3,9 @@ import {
   buildExpandRequest,
   buildRecapRequest,
   computeInitialLayout,
+  countDirectDescendants,
   evaluateStarEligibility,
+  getHiddenSubtreeIds,
   mergeExpandPatch,
 } from './graphEngine';
 import { buildStarFromExploration } from './storage';
@@ -277,5 +279,35 @@ describe('graphEngine & star invariants', () => {
     const rootAndRecentSourceIds = new Set(req.visitedNodes.flatMap((node) => node.sourceIds));
     expect(new Set(req.sources.map((source) => source.id))).toEqual(rootAndRecentSourceIds);
     expect(rootAndRecentSourceIds.has('s_1')).toBe(false);
+  });
+
+  it('computes hidden subtrees when collapsing a branch while keeping multi-path nodes visible', () => {
+    const graph: Graph = {
+      rootId: 'root',
+      nodes: [
+        { id: 'root', type: 'question', title: 'R', summary: '', domains: [], sourceIds: [], state: 'limited' },
+        { id: 'a', type: 'concept', title: 'A', summary: '', domains: [], sourceIds: [], state: 'limited' },
+        { id: 'a1', type: 'concept', title: 'A1', summary: '', domains: [], sourceIds: [], state: 'limited' },
+        { id: 'b', type: 'concept', title: 'B', summary: '', domains: [], sourceIds: [], state: 'limited' },
+        { id: 'shared', type: 'concept', title: 'Shared', summary: '', domains: [], sourceIds: [], state: 'limited' },
+      ],
+      edges: [
+        { id: 'e1', from: 'root', to: 'a', relation: 'related', parentReason: '', rootReason: '', novelty: '', sourceIds: [], state: 'limited' },
+        { id: 'e2', from: 'a', to: 'a1', relation: 'related', parentReason: '', rootReason: '', novelty: '', sourceIds: [], state: 'limited' },
+        { id: 'e3', from: 'a', to: 'shared', relation: 'related', parentReason: '', rootReason: '', novelty: '', sourceIds: [], state: 'limited' },
+        { id: 'e4', from: 'root', to: 'b', relation: 'related', parentReason: '', rootReason: '', novelty: '', sourceIds: [], state: 'limited' },
+        { id: 'e5', from: 'b', to: 'shared', relation: 'related', parentReason: '', rootReason: '', novelty: '', sourceIds: [], state: 'limited' },
+      ],
+      sources: [],
+    };
+
+    const hidden = getHiddenSubtreeIds(graph, new Set(['a']));
+    expect(hidden.has('root')).toBe(false);
+    expect(hidden.has('a')).toBe(false);
+    expect(hidden.has('a1')).toBe(true);
+    // 'shared' is still reachable via root -> b -> shared, so it stays visible
+    expect(hidden.has('shared')).toBe(false);
+    expect(countDirectDescendants(graph, 'a')).toBe(1);
+    expect(countDirectDescendants(graph, 'root')).toBe(4);
   });
 });

@@ -3,6 +3,7 @@ import { ArrowRight, ExternalLink, Loader2, RefreshCw, Search } from 'lucide-rea
 import type { DiscoverCard, DiscoverResponseData } from '../types/atlas';
 import { apiDiscover } from '../lib/apiClient';
 import { DISCOVER_MODE_LABELS, SOURCE_ACCESS_LABELS } from '../lib/labels';
+import { sanitizeDisplayText } from '../lib/textUtils';
 
 interface DiscoverPageProps {
   startingTopic: boolean;
@@ -140,8 +141,8 @@ export function DiscoverPage({
                   {data.isMock && <span className="badge badge-mock">Mock 示例</span>}
                 </div>
 
-                <h3>{card.topic}</h3>
-                <p className="discover-card-summary">{card.summary}</p>
+                <h3>{sanitizeDisplayText(card.topic)}</h3>
+                <p className="discover-card-summary">{sanitizeDisplayText(card.summary)}</p>
 
                 {card.boundary && (
                   <div className="discover-card-boundary">{card.boundary}</div>
@@ -158,7 +159,7 @@ export function DiscoverPage({
                           rel="noopener noreferrer"
                           style={{ fontSize: 12 }}
                         >
-                          <span>{firstSrc.title}</span>
+                          <span>{sanitizeDisplayText(firstSrc.title)}</span>
                           <ExternalLink size={12} style={{ flexShrink: 0 }} />
                         </a>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
