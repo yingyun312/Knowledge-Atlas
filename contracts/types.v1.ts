@@ -1,6 +1,6 @@
 /**
- * 知脉 Knowledge Atlas — V1 共享前端 TypeScript 类型定义（B 侧草案 · 待 11/26 与 A 共同冻结）
- * 后端 Python / Pydantic 模型应与本文件字段及枚举保持严格一致。
+ * 知脉 Knowledge Atlas — V1 接口与本地持久化类型。
+ * API 请求和响应须与后端字段及枚举一致。Exploration 和 Star 只存于浏览器。
  */
 
 export type SourceKind = 'zhihu' | 'external';
@@ -60,6 +60,11 @@ export interface Graph {
   sources: Source[];
 }
 
+export interface NodePosition {
+  x: number;
+  y: number;
+}
+
 export interface ExplorationCompletion {
   summary: string;
   keyTakeaways?: string[];
@@ -73,9 +78,12 @@ export interface Exploration {
   id: string;
   version: 1;
   graph: Graph;
+  nodePositions: Record<string, NodePosition>; // 按节点 ID 保存画布坐标
   activeNodeId: string;
   visitedNodeIds: string[];
   pathNodeIds: string[];
+  weakSuggestions: WeakSuggestion[];
+  generation?: 'ai' | 'sources'; // 可兼容未记录模式的旧探索
   status: 'in_progress' | 'completed';
   createdAt: string;
   updatedAt: string;
@@ -88,6 +96,8 @@ export interface Star {
   title: string;
   domains: string[];
   summary?: string;
+  nodeCount: number;
+  sourceCount: number;
   savedAt: string;
 }
 

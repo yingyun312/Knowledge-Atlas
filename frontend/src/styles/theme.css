@@ -145,6 +145,12 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   gap: 4px;
 }
 
+.topnav-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .nav-tab {
   border: none;
   background: transparent;
@@ -578,6 +584,31 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   min-height: 360px;
 }
 
+.graph-list {
+  position: absolute;
+  inset: 0;
+  padding: 56px 16px 24px;
+  overflow-y: auto;
+}
+
+.graph-list-button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.graph-list-button[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+}
+
+.graph-list-button > span {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+
 .canvas-overlay-tools {
   position: absolute;
   top: 12px;
@@ -856,5 +887,59 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .nav-tab {
     padding: 6px 10px;
     font-size: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .topnav {
+    height: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
+    padding: 2px 12px;
+  }
+
+  .brand-btn {
+    min-width: 0;
+    min-height: 44px;
+    text-align: left;
+  }
+
+  .brand-mark {
+    flex-shrink: 0;
+  }
+
+  .brand-btn > :last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topnav-status {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .nav-tabs {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+
+  .nav-tab, .topnav-status > button, .wb-topbar .btn, .wb-anchor,
+  .canvas-overlay-tools .btn, .wb-right .btn, .graph-list-button {
+    min-height: 44px;
+  }
+
+  .workbench {
+    height: calc(100dvh - 93px);
+  }
+
+  .wb-topbar {
+    padding: 6px 12px;
+    gap: 4px 8px;
+  }
+
+  .wb-anchor {
+    min-width: 0;
   }
 }

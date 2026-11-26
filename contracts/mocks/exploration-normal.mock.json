@@ -1,5 +1,6 @@
 {
   "_notice": "MOCK FIXTURE ONLY - 覆盖 start + 连续两次 expand（横向跨学科 + 纵向深入 + 已有节点复用 + 弱关联建议）+ recap 完整正常闭环样例。",
+  "_recapVisitedNodeIds": ["n_root_ai_eff", "n_delivery_metric", "n_solow_paradox", "n_toc_bottleneck"],
   "startResponse": {
     "ok": true,
     "data": {
@@ -7,7 +8,8 @@
       "overview": "围绕“编码提速是否等于项目交付提效”拆解衡量口径、维护成本与任务条件三个初始方向。",
       "meta": {
         "retrievedAt": "2026-11-24T15:05:00+08:00",
-        "sourceCoverage": "summary"
+        "sourceCoverage": "summary",
+        "generation": "ai"
       },
       "graph": {
         "rootId": "n_root_ai_eff",
@@ -15,10 +17,10 @@
           {
             "id": "n_root_ai_eff",
             "type": "question",
-            "title": "AI 编程工具真的能显著提高开发效率吗？",
+            "title": "AI 编程能否显著提效",
             "summary": "判断 AI 编程是否真正提效，需区分个人编码速度和团队端到端交付效率。",
             "domains": ["软件工程", "技术管理"],
-            "sourceIds": ["mock_src_1"],
+            "sourceIds": ["mock_src_1", "mock_src_3"],
             "state": "disputed",
             "blindSpot": "多数讨论仅对比写代码时长，未统计需求澄清、PR 评审与线上缺陷修复时间。"
           },
@@ -129,13 +131,14 @@
           "blindSpot": "尚未看到研发组织配套流程（如 CI/测试覆盖率）与 AI 收益的量化对照。"
         },
         {
-          "id": "n_delivery_metric",
+          "id": "n_review_maint",
           "type": "concept",
-          "title": "代码产出 vs 端到端交付效率",
-          "summary": "用于验证已有节点稳定 ID 复用（前端不应重复绘制）。",
-          "domains": ["软件工程"],
-          "sourceIds": ["mock_src_1"],
-          "state": "supported"
+          "title": "代码审查与长期维护成本后移",
+          "summary": "高生成量下的复核成本与团队代码审查能力有关。",
+          "domains": ["工程管理"],
+          "sourceIds": ["mock_src_6"],
+          "state": "limited",
+          "conditions": ["审查能力无法随生成量同步增长"]
         }
       ],
       "edges": [
@@ -149,6 +152,17 @@
           "novelty": "跨越到经济学领域，引入“组织流程配套滞后”的解释框架。",
           "sourceIds": ["mock_src_4"],
           "state": "supported"
+        },
+        {
+          "id": "e_delivery_review",
+          "from": "n_delivery_metric",
+          "to": "n_review_maint",
+          "relation": "depends_on",
+          "parentReason": "交付周期包含复核与修正生成代码的时间。",
+          "rootReason": "团队审查能力会影响编码提速能否传递到交付阶段。",
+          "novelty": "新的案例补充了审查能力与生成量不匹配这一适用条件。",
+          "sourceIds": ["mock_src_6"],
+          "state": "limited"
         }
       ],
       "sources": [
@@ -160,6 +174,16 @@
           "kind": "zhihu",
           "access": "summary",
           "snippet": "历史上的电气化与信息技术普及都经历了配套流程改造期。",
+          "retrievedAt": "2026-11-24T15:08:00+08:00"
+        },
+        {
+          "id": "mock_src_6",
+          "url": "https://www.zhihu.com/",
+          "title": "【Mock】代码生成提速与审查能力的团队案例",
+          "author": null,
+          "kind": "zhihu",
+          "access": "summary",
+          "snippet": "案例团队发现，审查能力固定时，新增生成量会延长复核队列。",
           "retrievedAt": "2026-11-24T15:08:00+08:00"
         }
       ],
@@ -221,7 +245,7 @@
     "ok": true,
     "data": {
       "isMock": true,
-      "summary": "围绕“AI 编程工具是否显著提高开发效率”，本次已访问路径表明：单纯代码产出提速不等同于端到端交付提效；结合经济学“生产率悖论”与系统工程“约束理论”，若评审与测试瓶颈及团队流程未同步升级，局部提速难以直接转化为整体交付收益。",
+      "summary": "围绕“AI 编程能否显著提效”，本次已访问路径表明：单纯代码产出提速不等同于端到端交付提效；结合经济学“生产率悖论”与系统工程“约束理论”，若评审与测试瓶颈及团队流程未同步升级，局部提速难以直接转化为整体交付收益。",
       "keyTakeaways": [
         "衡量口径需区分编码速度与端到端交付周期",
         "经济学视角提示工具红利依赖配套流程重构",

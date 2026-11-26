@@ -1,6 +1,7 @@
 # 知脉 Knowledge Atlas｜前后端最小数据与接口契约（V1 已冻结 · 2026-11-25）
 
-> **起草与核对**：成员 B + 成员 A｜**状态**：V1 已冻结（2026-11-25）  
+> **起草与核对**：成员 B + 成员 A｜**状态**：V1 已冻结（2026-11-25），2026-11-26 按实现复核
+>
 > **严格依据**：`Zhimai_V3_Professional_Execution_Plan.md` 第 7.3–7.5 节  
 > **协作原则**：本文件已结合真实后端实现与团队拍板结果完成冻结，双方同步使用同一套类型与边界，未经协商不单方破坏公共字段。
 
@@ -13,26 +14,25 @@
 - **统一响应信封**：
   - 成功：`{ "ok": true, "data": { ... } }`
   - 失败：`{ "ok": false, "error": { "code": "<ERROR_CODE>", "message": "<可读中文提示>", "retryable": true|false } }`
-- **标准错误码（建议冻结）**：
-  - `INVALID_INPUT`：空白主题、非法字段或超长输入
-  - `EMPTY_RESULT`：真实搜索正常执行但未命中相关知乎材料
-  - `NO_NEW_KNOWLEDGE`：扩展检索后未发现相对已有图谱有增量价值的新关联（也可用 `ok: true` 配合 `status: "no_new_knowledge"`，待 A 确认二选一）
-  - `RATE_LIMITED`：知乎接口或模型 API 触发频率/额度上限
+- **标准错误码**：
+  - `INVALID_INPUT`（422）：空白主题、非法字段或超长输入
+  - `EMPTY_RESULT`（404）：发现接口无可展示来源，或初始探索没有可用的知乎搜索摘要
+  - `RATE_LIMITED`（429）：产品入口、知乎接口或模型 API 触发频率或额度上限
   - `TIMEOUT`：上游检索或生成超时
   - `UPSTREAM_UNAVAILABLE`：外部接口暂时不可用
   - `INTERNAL_ERROR`：未预期服务异常
-- **稳定 ID 原则**：
-  - `Source.id`：基于知乎稳定内容 ID 或规范化 URL 哈希生成（不随重复请求变化，用于去重）；
-  - `Node.id`：基于规范化概念/问题语义标识生成，便于多次扩展时前端复用已有节点而不重复绘制；
-  - `Edge.id`：基于 `from + relation + to` 稳定生成；
-  - `Star.id`：前端按 `explorationId` 1:1 绑定，后端无需维护用户长期图谱。
+- **稳定 ID 规则**：
+  - `Source.id` 优先哈希知乎内容类型和内容 ID，缺失时用规范化 URL。
+  - `Node.id` 按节点生成方式使用主题、规范化标题、领域或来源等字段派生。命中已有节点时可返回原 ID 复用。
+  - `Edge.id` 由 `from + relation + to` 派生。
+  - `Star.id` 为 `star_${explorationId}`，同一探索在浏览器本地保存时更新原星星。
 
 ---
 
 ## 2. 最小接口清单（5 个接口）
 
 ### 2.1 `GET /api/health`
-检查后端服务健康状态与公开能力状态（严禁返回密钥或内部敏感配置）。
+检查后端是否可达。知乎能力字段记录当前进程最近一次调用的结果，首次调用前为 `false`。
 - **响应 `data`**：
   ```json
   {
@@ -48,14 +48,14 @@
 
 ### 2.2 `GET /api/discover`
 获取发现首页的轻漫游认知卡片。
-- **Query 参数**：`category?: string`、`limit?: number`（默认 8，最大 12）
+- **Query 参数**：`limit?: number`（默认 8，范围 1–12）。`category` 保留为可选字段，当前填入非空分类返回 `INVALID_INPUT`。
 - **响应 `data`**：
-  - `mode`: `'live' | 'curated' | 'cached'`（若热榜故障，诚实返回 `'curated'` 或 `'cached'`，附 `notice?: string`，绝不伪装实时热点）
+  - `mode`: `'live' | 'cached'`。缓存有效期 60 秒，命中时附 `notice`。缓存到期且热榜失败时返回上游错误。共享类型保留 `'curated'` 供预审卡片使用。
   - `cards`: `DiscoverCard[]`（每张卡含 `id, topic, summary, category, boundary?, suggestedDirection?, sourceIds, sources`）
   - `retrievedAt`: ISO-8601 字符串
 
 ### 2.3 `POST /api/explorations/start`
-从认知卡片或主动搜索进入探索工作台，生成根节点及 1–3 个有来源的分支。没有可用摘要时返回 `EMPTY_RESULT`。
+从认知卡片或主动搜索进入探索工作台，生成根节点及 1–3 个有来源的分支。主题须为去掉首尾空白后非空的字符串，请求字段最长 200 个字符。没有可用摘要时返回 `EMPTY_RESULT`。
 - **请求体**：
   ```json
   {
@@ -92,11 +92,13 @@
 - `existingNodes` 最多 25 条，单条摘要最多 200 个字符。根节点、目标节点和随请求发送的路径节点必须包含在内，优先保留这三类节点。`existingSourceIds` 最多 300 条。
 - **响应 `data`**：
   - `status`: `'expanded' | 'no_new_knowledge'`
-  - `nodes`: `Node[]`（新节点，若含已有节点 ID，前端按稳定 ID 复用而不重复绘制）
+  - `nodes`: `Node[]`（每次最多 4 项，含已有节点 ID 时前端合并资料并保留坐标）
   - `edges`: `Edge[]`（每条关键边必带 `parentReason`, `rootReason`, `novelty`, `sourceIds`, `state`）
   - `sources`: `Source[]`（新增来源）
   - `weakSuggestions`: `WeakSuggestion[]`（有潜在价值但与原题关系较弱的延伸方向，前端单独呈现为“另开独立新主题”入口，不硬连主图）
   - `message?`: 无新增知识时的友好说明
+
+扩展完成但没有可用摘要或可支持的新关联时，返回 HTTP 200，`status: "no_new_knowledge"`，`nodes`、`edges` 和 `sources` 均为空，可带弱关联建议。
 
 ### 2.5 `POST /api/explorations/recap`
 用户点击「保存/结束探索」时调用，**严格仅依据用户已访问节点与对应来源**生成回归原始主题的简短总结。
@@ -137,3 +139,9 @@
 6. **F2 跨分支节点复用与稳定 ID**：后端通过 `reuseNodeId` 与 `Node.id` 稳定标识复用已有概念；前端保留原节点画布坐标不重绘，同时去重合并新增的 `sourceIds`、`domains`、`conditions` 与 `blindSpot`。
 7. **F3 前后端超时与重试配对**：后端单次上游搜索超时 `9s` + 模型调用超时 `12s`；前端 `fetch` 超时定为 `health 8s / discover 15s / start 32s / expand 35s / recap 25s`（保留约 10s 级联与网络冗余）。
 8. **F4 部署架构与安全收口**：分离部署使用独立的前端和 API HTTPS 域名，实际域名待配置。前端设置 `VITE_API_MODE=live` 与 `VITE_API_BASE_URL`，后端以 `APP_ENV=production` 启用入口限流并关闭 `/api/search`，通过 `CORS_ALLOW_ORIGINS` 允许前端域名。也可按部署指南走同源反代。
+
+## 4. 联调样例
+
+- [正常探索、节点复用与回归总结](mocks/exploration-normal.mock.json)
+- [扩展无新增知识](mocks/expand-no-new-knowledge.mock.json)
+- [初始探索无可用摘要或输入无效](mocks/errors-and-empty.mock.json)

@@ -333,7 +333,7 @@ export function App() {
           </button>
         </nav>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="topnav-status">
           {mode === 'live' && (
             <button
               type="button"

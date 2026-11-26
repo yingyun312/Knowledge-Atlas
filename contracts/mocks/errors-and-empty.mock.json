@@ -1,10 +1,38 @@
 {
-  "_notice": "MOCK FIXTURE ONLY - 无来源/空结果、无效输入、超时、限额与上游不可用标准错误样例。",
+  "_notice": "MOCK FIXTURE ONLY - 无可用摘要与输入非法使用不同的 HTTP 状态及错误码；_cases 定义可复验输入，其余条目为响应示例。",
+  "_cases": {
+    "emptyResult": {
+      "path": "/api/explorations/start",
+      "httpStatus": 404,
+      "request": {
+        "topic": "AI 编程能否显著提效",
+        "entry": "search"
+      },
+      "mockSearchItems": [
+        {
+          "ContentType": "Article",
+          "ContentID": "mock_metadata_only",
+          "Title": "【Mock】仅有标题和链接的资料",
+          "Url": "https://www.zhihu.com/",
+          "ContentText": ""
+        }
+      ]
+    },
+    "invalidInput": {
+      "path": "/api/explorations/start",
+      "httpStatus": 422,
+      "request": {
+        "topic": "  ",
+        "entry": "search"
+      },
+      "mockSearchItems": []
+    }
+  },
   "emptyResult": {
     "ok": false,
     "error": {
       "code": "EMPTY_RESULT",
-      "message": "未检索到与该问题相关的知乎资料，建议缩短关键词或换一种提问方式。",
+      "message": "找到的来源没有可用摘要，无法生成初始图谱。",
       "retryable": false
     }
   },
@@ -12,7 +40,7 @@
     "ok": false,
     "error": {
       "code": "INVALID_INPUT",
-      "message": "探索主题不能为空，且长度需在 2 至 120 个字符之间。",
+      "message": "请输入非空的探索主题。",
       "retryable": false
     }
   },

@@ -96,6 +96,47 @@ def test_expand_returns_only_the_new_connected_nodes_and_their_sources(monkeypat
     assert source["access"] == "summary"
 
 
+def test_blindspot_expansion_uses_the_hint_and_keeps_grounded_conditions(monkeypatch, request_body):
+    focus = "低客流线路如何比较单位成本？"
+    request_body.update(direction="blindspot", focusHint=focus)
+    blind_spot = "现有摘要缺少低客流线路的实际成本口径。"
+    condition = "比较单位成本时需采用相同的客流统计区间。"
+    branch = {**BRANCH, "blindSpot": blind_spot, "conditions": [condition], "relation": "depends_on"}
+    metadata_only = {**SOURCE_ITEM, "Title": "摘要缺失", "ContentID": "123",
+                     "ContentText": "", "Url": "https://zhuanlan.zhihu.com/p/123"}
+
+    def handler(request):
+        if request.method == "GET":
+            query = request.url.params["Query"]
+            assert "运营维护成本" in query and focus in query
+            return search_response([metadata_only, SOURCE_ITEM])
+        prompt = json.loads(request.content)["messages"][0]["content"]
+        data = json.loads(prompt.rsplit("待处理数据：\n", 1)[1])
+        assert data["focusHint"] == focus
+        assert "证据缺口" in data["direction"]
+        assert [(item["number"], item["title"]) for item in data["sources"]] == [
+            (1, SOURCE_ITEM["Title"]),
+        ]
+        return model_response([branch])
+
+    with upstream_client(handler, monkeypatch) as client:
+        response = client.post(EXPAND, json=request_body)
+
+    assert response.status_code == 200, response.json()
+    patch = response.json()["data"]
+    assert patch["status"] == "expanded"
+    node, = patch["nodes"]
+    edge, = patch["edges"]
+    source, = patch["sources"]
+    assert node["blindSpot"] == blind_spot
+    assert node["conditions"] == [condition]
+    assert node["state"] == edge["state"] == "limited"
+    assert edge["relation"] == "depends_on"
+    assert edge["from"] == "n_cost" and edge["to"] == node["id"]
+    assert node["sourceIds"] == edge["sourceIds"] == [source["id"]]
+    assert source["url"] == SOURCE_URL
+
+
 @pytest.mark.parametrize("search_has_source", [True, False])
 def test_expand_without_new_knowledge_returns_empty_patch(
     monkeypatch, request_body, search_has_source
@@ -138,7 +179,10 @@ def test_expand_rejects_missing_graph_references_before_search(
     assert response.json()["error"]["code"] == "INVALID_INPUT"
 
 
-def test_expand_rejects_unknown_model_source_number(monkeypatch, request_body):
+@pytest.mark.parametrize("direction", ["vertical", "blindspot"])
+def test_expand_rejects_unknown_model_source_number(monkeypatch, request_body, direction):
+    request_body["direction"] = direction
+
     def handler(request):
         if request.method == "GET":
             return search_response([SOURCE_ITEM])

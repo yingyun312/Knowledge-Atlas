@@ -1,5 +1,30 @@
 {
-  "_notice": "MOCK FIXTURE ONLY - 扩展检索未发现有增量价值的新关联时的标准返回样例。",
+  "_notice": "MOCK FIXTURE ONLY - 已有图谱下完成扩展检索，未找到增量方向。_case 为复验信息，响应为 HTTP 200 且保留原图，不生成虚构节点。",
+  "_case": {
+    "path": "/api/explorations/expand",
+    "httpStatus": 200,
+    "request": {
+      "rootTopic": "AI 编程能否显著提效",
+      "rootId": "n_root_ai_eff",
+      "targetNodeId": "n_delivery_metric",
+      "direction": "lateral",
+      "focusHint": null,
+      "pathNodeIds": ["n_root_ai_eff", "n_delivery_metric"],
+      "existingNodes": [
+        {
+          "id": "n_root_ai_eff",
+          "title": "AI 编程能否显著提效",
+          "summary": "判断 AI 编程是否真正提效，需区分个人编码速度和团队端到端交付效率。"
+        },
+        {
+          "id": "n_delivery_metric",
+          "title": "代码产出 vs 端到端交付效率",
+          "summary": "软件交付速度由整个研发流水线的瓶颈决定，而非单一编码阶段的吞吐量。"
+        }
+      ],
+      "existingSourceIds": ["mock_src_1"]
+    }
+  },
   "ok": true,
   "data": {
     "isMock": true,
@@ -10,10 +35,9 @@
     "weakSuggestions": [
       {
         "topic": "代码审查文化在不同互联网公司的演进",
-        "reason": "检索到相关讨论但与当前原问题核心主线较弱，可作为独立新主题探索。",
-        "domains": ["工程文化"]
+        "reason": "检索到相关讨论但与当前原问题核心主线较弱，可作为独立新主题探索。"
       }
     ],
-    "message": "当前方向暂未找到相对已有图谱有增量价值的新关联，已保留原图，可尝试切换其他节点或探索方向。"
+    "message": "这次没有找到足以扩展当前图谱的新资料。可以换一个节点或探索方向。"
   }
 }

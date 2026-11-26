@@ -85,16 +85,16 @@
 ```mermaid
 flowchart LR
     D["发现首页<br/>卡片漫游 / 主动搜索"] -->|"点击卡片「开始探索」<br/>或搜索提交"| S["POST /explorations/start"]
-    S -->|"成功：创建 Exploration"| W["探索工作台<br/>初始根节点 + 3~5 方向"]
+    S -->|"成功：创建 Exploration"| W["探索工作台<br/>根节点 + 1–3 个有来源的分支"]
     W -->|"点击节点"| ND["右侧详情栏：节点摘要/主张/盲区/原文"]
     W -->|"点击连线"| ED["右侧详情栏：parentReason / rootReason / novelty / 证据态"]
-    ND -->|"点击横向拓展 / 纵向深入"| E["POST /explorations/expand"]
+    ND -->|"点击横向、纵向或盲区拓展"| E["POST /explorations/expand"]
     E -->|"返回新节点/边补丁"| W
     E -->|"返回 no_new_knowledge"| Toast["轻量状态提示（原图不变）"]
     E -->|"返回弱关联延伸建议"| WL["延伸灵感区 → 开启独立新探索"]
     W -->|"点击「回到根问题」"| Root["定位根节点 + 新增理解汇总"]
     W -->|"点击「保存/结束探索」"| Check{"满足点星最小条件？"}
-    Check -->|"否"| Guide["说明尚缺条件，允许先存草稿或继续探索"]
+    Check -->|"否"| Guide["说明尚缺条件，可返回继续探索"]
     Check -->|"是"| Recap["POST /explorations/recap<br/>预览仅基于已访问节点的总结"]
     Recap -->|"用户主动确认保存"| Save["写入 IndexedDB<br/>按 explorationId 幂等更新 Star"]
     Save -->|"成功"| Light["点亮反馈（可跳过） → 我的星空"]
@@ -117,7 +117,7 @@ flowchart LR
   - 主操作按钮：「开始探索 →」（携带 `topic` 与卡片已知 `sources` 进入工作台）
 
 ### 3.2 页面二：探索工作台（Explore Workbench）
-#### 桌面端三栏布局（`≥ 1024px`）
+#### 桌面端三栏布局（`> 960px`）
 1. **顶部常驻任务栏（高度 56px）**：
    - 左：「← 返回发现」（保留发现页滚动位置）
    - 中：**原始主题锚点**（常驻不可滚走，点击可快速定位根问题）
@@ -149,11 +149,11 @@ flowchart LR
 5. **底部轻量状态条（高度 32px）**：
    - 实时反馈：就绪 / 正在检索知乎真实来源… / 已追加 N 个新节点 / 暂未找到有价值的新关联 / 接口超时或限额提示（附重试按钮）。
 
-#### 移动端与窄屏适配（`< 1024px`，重点验证 `390×844` 手机尺寸）
-- 顶部栏压缩为两行或精简图标+原始主题（单行截断可点开看全称）。
+#### 移动端与窄屏适配（`≤ 960px`，重点验证 `390×844` 手机尺寸）
+- 全局导航在 `≤ 600px` 时使用两行，第一行显示品牌和状态，第二行保留三个页面入口。工作台原始主题单行截断，点击可定位根问题并阅读完整标题。
 - 左侧路径栏收起为顶部「路径」抽屉按钮。
 - 中央画布占满主视口，提供「图谱 / 列表」切换，保证小屏也能无障碍阅读。
-- 点击节点或边时，从底部弹出 **半屏/全屏可拖拽底部抽屉（Bottom Sheet）** 展示详情、来源与横向/纵向扩展按钮；按钮触控热区 ≥ `44×44px`。
+- 点击节点或边时，底部面板展示详情、来源和扩展操作。通过「展开详情 / 收起详情」控制面板，内容可滚动。手机上导航、工作台操作条、列表和详情的按钮高度至少 `44px`。
 
 ### 3.3 页面三：个人星空（My Universe）
 - **空状态**：深蓝紫夜空底色 + 简洁引导语“完成一次有收获的知识探索，在这里点亮你的第一颗星” + 「去发现首页」按钮；**绝不展示虚假示例历史**。
@@ -169,7 +169,7 @@ flowchart LR
 ### 4.1 点亮星星的最小完成条件（前端显式校验）
 必须同时满足以下 **3 项条件**，用户方可进入“确认保存并点亮星星”流程：
 1. **已访问有效新节点**：`visitedNodeIds` 中除 `rootId` 外，至少包含 **1 个**有效知识节点；
-2. **存在有增量的探索关系**：图中至少包含 **1 条**来自真实展开（或非空白关联）且具有 `rootReason` 与 `novelty` 的有效边；
+2. **存在有增量的探索关系**：图中至少包含 **1 条**同时具有非空 `rootReason` 与 `novelty` 的边。初始生成的有效关联也可计入，搜索摘要回退分支的 `novelty` 为空；
 3. **预览总结并主动确认**：已调用 `POST /api/explorations/recap`（仅发送已访问节点与来源）或生成总结预览，展示新增认识、来源引用或明确的证据不足提示，并由用户**手动点击「确认保存并点亮」**。
 
 > 若未满足条件，界面明确告知尚缺项（例如“请先打开至少一个新节点再保存总结”），不自动发星。
@@ -177,8 +177,8 @@ flowchart LR
 ### 4.2 本地持久化数据结构（IndexedDB 优先，localStorage 降级）
 - **数据库名**：`zhimai_knowledge_atlas_v1`
 - **Object Stores**：
-  1. `explorations`（主键：`id`）：存储完整 `Exploration` 对象（`version: 1`, `graph`, `activeNodeId`, `visitedNodeIds`, `pathNodeIds`, `status`, `createdAt`, `updatedAt`, `completion`）。
-  2. `stars`（主键：`id`，且 `id === "star_" + explorationId`，建立 `explorationId` 唯一索引）：存储 `Star` 对象（`id`, `explorationId`, `title`, `domains`, `summary`, `savedAt`）。
+  1. `explorations`（主键：`id`）：存储 [契约中的完整 `Exploration`](../../contracts/types.v1.ts)，包括图谱、活跃节点、访问记录、路径、节点坐标、弱关联建议、生成方式（如有）及总结等字段。
+  2. `stars`（主键：`id`，且 `id === "star_" + explorationId`，建立 `explorationId` 唯一索引）：存储 `Star` 对象（`id`, `explorationId`, `title`, `domains`, `summary`, `nodeCount`, `sourceCount`, `savedAt`）。
   3. `ui_state`（键值存储）：存储发现页滚动位置 `discoverScrollY`、最近一次打开的 `lastExplorationId`。
 - **幂等与容错规则**：
   - 同一 `explorationId` 多次保存（如点星后继续扩展再次保存）执行 `put` 覆写更新 `updatedAt / completion / savedAt`，**`stars` 总数严格不变**。
@@ -193,7 +193,7 @@ flowchart LR
 | --- | --- | --- |
 | 空白搜索输入 | 前端本地校验 | 输入框轻提示“请输入想探索的问题或关键词”，不发请求 |
 | 搜索无结果 | `EMPTY_RESULT` | 保留输入词，提示“未找到相关知乎资料”，提供改写建议或返回发现卡片 |
-| 扩展无新知识 | `NO_NEW_KNOWLEDGE` | 底部状态条提示“当前方向暂未找到有价值的新关联，已保留原图”，不强造节点 |
+| 扩展无新知识 | HTTP 200，`status: "no_new_knowledge"` | 底部状态条提示“当前方向暂未找到有价值的新关联，已保留原图”，不强造节点 |
 | 弱关联建议 | `weakSuggestions[]` | 不强行连主图，显示在左侧/详情底部的「延伸灵感」，支持一键新建独立主题 |
 | 接口超时 | `TIMEOUT` | 保留原图和已读内容，提示“检索耗时较长，请重试”并提供一键重试按钮 |
 | 额度/频控受限 | `RATE_LIMITED` | 明确说明“当前接口额度或频率受限”，允许继续浏览当前图谱与已保存星空 |

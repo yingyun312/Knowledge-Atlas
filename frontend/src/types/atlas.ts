@@ -1,5 +1,6 @@
 /**
- * Frontend types synced with contracts/types.v1.ts
+ * API and browser persistence types mirrored from contracts/types.v1.ts.
+ * SimulatedFault is only used by the frontend test mode.
  */
 
 export type SourceKind = 'zhihu' | 'external';

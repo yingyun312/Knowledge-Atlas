@@ -514,24 +514,19 @@ function WorkbenchInner({
           </div>
 
           {listMode ? (
-            <div style={{ padding: '56px 16px 24px', height: '100%', overflowY: 'auto' }}>
+            <div className="graph-list">
               <div className="section-label">全部节点（列表阅读模式）</div>
               {exploration.graph.nodes.map((n) => (
-                <div
+                <button
                   key={n.id}
-                  className="source-item"
-                  style={{
-                    cursor: 'pointer',
-                    borderColor:
-                      activeSelection?.kind === 'node' && activeSelection.id === n.id
-                        ? 'var(--accent-primary)'
-                        : undefined,
-                  }}
+                  type="button"
+                  className="source-item graph-list-button"
+                  aria-pressed={activeSelection?.kind === 'node' && activeSelection.id === n.id}
                   onClick={() => handleSelectNode(n.id)}
                 >
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>{n.title}</div>
-                  <div style={{ color: 'var(--text-secondary)' }}>{n.summary}</div>
-                </div>
+                  <strong>{n.title}</strong>
+                  <span>{n.summary}</span>
+                </button>
               ))}
               <div className="section-label" style={{ marginTop: 16 }}>
                 全部关系边（点击查看 Connection 解释）
@@ -540,19 +535,18 @@ function WorkbenchInner({
                 const from = exploration.graph.nodes.find((n) => n.id === e.from);
                 const to = exploration.graph.nodes.find((n) => n.id === e.to);
                 return (
-                  <div
+                  <button
                     key={e.id}
-                    className="source-item"
-                    style={{ cursor: 'pointer' }}
+                    type="button"
+                    className="source-item graph-list-button"
+                    aria-pressed={activeSelection?.kind === 'edge' && activeSelection.id === e.id}
                     onClick={() => handleSelectEdge(e.id)}
                   >
                     <strong>
                       {from?.title} —[{RELATION_LABELS[e.relation]}]→ {to?.title}
                     </strong>
-                    <div style={{ color: 'var(--text-secondary)', marginTop: 4 }}>
-                      对原题价值：{e.rootReason}
-                    </div>
-                  </div>
+                    <span>对原题价值：{e.rootReason}</span>
+                  </button>
                 );
               })}
             </div>
