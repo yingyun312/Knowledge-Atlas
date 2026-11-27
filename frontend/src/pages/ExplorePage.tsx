@@ -524,8 +524,8 @@ function WorkbenchInner({
                   aria-pressed={activeSelection?.kind === 'node' && activeSelection.id === n.id}
                   onClick={() => handleSelectNode(n.id)}
                 >
-                  <strong>{n.title}</strong>
-                  <span>{n.summary}</span>
+                  <strong>{sanitizeDisplayText(n.title)}</strong>
+                  <span>{sanitizeDisplayText(n.summary)}</span>
                 </button>
               ))}
               <div className="section-label" style={{ marginTop: 16 }}>
@@ -543,7 +543,8 @@ function WorkbenchInner({
                     onClick={() => handleSelectEdge(e.id)}
                   >
                     <strong>
-                      {from?.title} —[{RELATION_LABELS[e.relation]}]→ {to?.title}
+                      {sanitizeDisplayText(from?.title)} —[{RELATION_LABELS[e.relation]}]→{' '}
+                      {sanitizeDisplayText(to?.title)}
                     </strong>
                     <span>对原题价值：{e.rootReason}</span>
                   </button>
@@ -591,8 +592,13 @@ function WorkbenchInner({
                   </span>
                 </div>
                 <h3 style={{ margin: '0 0 6px', fontSize: 16 }}>
-                  {exploration.graph.nodes.find((n) => n.id === selectedEdge.from)?.title} →{' '}
-                  {exploration.graph.nodes.find((n) => n.id === selectedEdge.to)?.title}
+                  {sanitizeDisplayText(
+                    exploration.graph.nodes.find((n) => n.id === selectedEdge.from)?.title,
+                  )}{' '}
+                  →{' '}
+                  {sanitizeDisplayText(
+                    exploration.graph.nodes.find((n) => n.id === selectedEdge.to)?.title,
+                  )}
                 </h3>
               </div>
 

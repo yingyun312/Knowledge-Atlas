@@ -8,6 +8,7 @@ import type {
 import { buildRecapRequest, evaluateStarEligibility } from '../lib/graphEngine';
 import { apiRecapExploration } from '../lib/apiClient';
 import { saveExplorationAndStar } from '../lib/storage';
+import { sanitizeDisplayText } from '../lib/textUtils';
 
 interface RecapModalProps {
   exploration: Exploration;
@@ -138,7 +139,7 @@ export function RecapModal({
               {savedResult.isUpdate ? '已更新该颗星的探索记录' : '已点亮一颗新的知识星星'}
             </h2>
             <p style={{ margin: '0 0 18px', fontSize: 14, color: 'var(--text-secondary)' }}>
-              「{rootNode?.title}」已保存到当前浏览器（刷新页面后仍可从我的星空完整恢复图谱与路径）。
+              「{sanitizeDisplayText(rootNode?.title)}」已保存到当前浏览器（刷新页面后仍可从我的星空完整恢复图谱与路径）。
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
               <button type="button" className="btn" onClick={onClose}>
@@ -153,7 +154,7 @@ export function RecapModal({
           <>
             <h2 style={{ margin: '0 0 8px', fontSize: 18 }}>探索回归总结（仅基于已访问节点）</h2>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
-              原始主题：{rootNode?.title} · 已阅读 {exploration.visitedNodeIds.length} 个节点
+              原始主题：{sanitizeDisplayText(rootNode?.title)} · 已阅读 {exploration.visitedNodeIds.length} 个节点
             </div>
 
             {loading && (
@@ -177,7 +178,7 @@ export function RecapModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="detail-card">
                   <strong>回归原题的新增理解</strong>
-                  <p style={{ margin: '6px 0 0', lineHeight: 1.6 }}>{recap.summary}</p>
+                  <p style={{ margin: '6px 0 0', lineHeight: 1.6 }}>{sanitizeDisplayText(recap.summary)}</p>
                 </div>
 
                 {recap.keyTakeaways.length > 0 && (
@@ -186,7 +187,7 @@ export function RecapModal({
                     <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
                       {recap.keyTakeaways.map((t, i) => (
                         <li key={i} style={{ marginBottom: 4 }}>
-                          {t}
+                          {sanitizeDisplayText(t)}
                         </li>
                       ))}
                     </ul>
@@ -198,7 +199,7 @@ export function RecapModal({
                     <strong>仍待核实的开放问题</strong>
                     <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 13 }}>
                       {recap.openQuestions.map((q, i) => (
-                        <li key={i}>{q}</li>
+                        <li key={i}>{sanitizeDisplayText(q)}</li>
                       ))}
                     </ul>
                   </div>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearAllStorage,
+  deleteExplorationAndStar,
   getExploration,
   getUiValue,
   listStars,
@@ -136,5 +137,18 @@ describe('storage fallback & idempotent star persistence', () => {
     expect(await getUiValue('discoverScrollY', 0)).toBe(420);
     await clearAllStorage();
     expect(await getUiValue('discoverScrollY', 0)).toBe(0);
+  });
+
+  it('deletes only the targeted star and exploration while keeping others intact', async () => {
+    await saveExplorationAndStar(makeCompletedExploration('exp_keep'));
+    await saveExplorationAndStar(makeCompletedExploration('exp_remove'));
+    expect((await listStars())).toHaveLength(2);
+
+    await deleteExplorationAndStar('exp_remove');
+    const remaining = await listStars();
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].explorationId).toBe('exp_keep');
+    expect(await getExploration('exp_remove')).toBeNull();
+    expect(await getExploration('exp_keep')).not.toBeNull();
   });
 });

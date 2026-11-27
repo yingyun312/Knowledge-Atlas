@@ -18,6 +18,7 @@ import {
 import { computeInitialLayout } from './lib/graphEngine';
 import {
   clearAllStorage,
+  deleteExplorationAndStar,
   getExploration,
   getUiValue,
   listStars,
@@ -181,6 +182,15 @@ export function App() {
         updatedAt: updated.updatedAt,
         completion: updated.completion,
       });
+    }
+    const refreshed = await listStars();
+    setStars(refreshed);
+  };
+
+  const handleDeleteStar = async (explorationId: string) => {
+    await deleteExplorationAndStar(explorationId);
+    if (getActiveExploration()?.id === explorationId) {
+      replaceExploration(null);
     }
     const refreshed = await listStars();
     setStars(refreshed);
@@ -387,6 +397,7 @@ export function App() {
         <UniversePage
           stars={stars}
           onOpenStar={(id) => void handleOpenSavedStar(id)}
+          onDeleteStar={(id) => void handleDeleteStar(id)}
           onGoDiscover={() => void navigateTo('discover')}
         />
       )}

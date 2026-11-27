@@ -211,6 +211,37 @@ export async function getUiValue<T>(key: string, defaultValue: T): Promise<T> {
   }
 }
 
+export async function deleteExplorationAndStar(explorationId: string): Promise<void> {
+  const starId = `star_${explorationId}`;
+  if (!canUseIndexedDB()) {
+    const data = readFallback();
+    delete data.explorations[explorationId];
+    delete data.stars[starId];
+    if (data.ui.lastExplorationId === explorationId) {
+      delete data.ui.lastExplorationId;
+    }
+    writeFallback(data);
+    return;
+  }
+
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([STORE_EXPLORATIONS, STORE_STARS], 'readwrite');
+      tx.objectStore(STORE_EXPLORATIONS).delete(explorationId);
+      tx.objectStore(STORE_STARS).delete(starId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    const data = readFallback();
+    delete data.explorations[explorationId];
+    delete data.stars[starId];
+    writeFallback(data);
+  }
+}
+
 export async function clearAllStorage(): Promise<void> {
   try {
     localStorage.removeItem(FALLBACK_KEY);

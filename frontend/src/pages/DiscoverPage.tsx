@@ -5,6 +5,8 @@ import { apiDiscover } from '../lib/apiClient';
 import { DISCOVER_MODE_LABELS, SOURCE_ACCESS_LABELS } from '../lib/labels';
 import { sanitizeDisplayText } from '../lib/textUtils';
 
+const MAX_TOPIC_LENGTH = 200;
+
 interface DiscoverPageProps {
   startingTopic: boolean;
   startError: React.ReactNode;
@@ -49,6 +51,10 @@ export function DiscoverPage({
     const trimmed = query.trim();
     if (!trimmed) {
       setInputError('请输入你想探索的问题或关键词，不能提交空白内容。');
+      return;
+    }
+    if (Array.from(trimmed).length > MAX_TOPIC_LENGTH) {
+      setInputError(`探索主题最多 ${MAX_TOPIC_LENGTH} 个字符。`);
       return;
     }
     setInputError(null);

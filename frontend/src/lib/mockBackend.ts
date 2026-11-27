@@ -235,12 +235,12 @@ export async function mockStartExploration(
 ): Promise<ApiResponse<StartExplorationResponseData>> {
   await delay(420);
   const trimmed = req.topic.trim();
-  if (trimmed.length < 2) {
+  if (!trimmed || Array.from(trimmed).length > 200) {
     return {
       ok: false,
       error: {
         code: 'INVALID_INPUT',
-        message: '探索主题长度至少需要 2 个字符。',
+        message: !trimmed ? '请输入非空的探索主题。' : '探索主题最多 200 个字符。',
         retryable: false,
       },
     };
