@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearAllStorage,
+  clearDraftExploration,
   deleteExplorationAndStar,
+  getDraftExploration,
   getExploration,
   getUiValue,
   listStars,
+  saveDraftExploration,
   saveExplorationAndStar,
   setUiValue,
 } from './storage';
@@ -150,5 +153,17 @@ describe('storage fallback & idempotent star persistence', () => {
     expect(remaining[0].explorationId).toBe('exp_keep');
     expect(await getExploration('exp_remove')).toBeNull();
     expect(await getExploration('exp_keep')).not.toBeNull();
+  });
+
+  it('saves, restores, and clears in-progress drafts without minting stars', async () => {
+    const draft = { ...makeCompletedExploration('exp_draft_1'), status: 'in_progress' as const };
+    await saveDraftExploration(draft);
+
+    expect(await listStars()).toHaveLength(0);
+    const restored = await getDraftExploration();
+    expect(restored?.id).toBe('exp_draft_1');
+
+    await clearDraftExploration();
+    expect(await getDraftExploration()).toBeNull();
   });
 });

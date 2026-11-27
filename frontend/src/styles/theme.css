@@ -636,6 +636,23 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   font-size: 13px;
 }
 
+.focus-hint-input {
+  width: 100%;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.focus-hint-input:focus {
+  border-color: var(--accent-primary);
+  outline: none;
+  background: var(--bg-surface);
+}
+
 .blindspot-card {
   background: #FFFBEB;
   border: 1px solid #FCD34D;
@@ -868,7 +885,8 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   font-weight: 600;
 }
 
-.universe-delete-btn {
+.universe-delete-btn,
+.universe-action-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -880,6 +898,12 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   font-size: 12px;
   min-height: 32px;
   cursor: pointer;
+}
+
+.universe-action-btn:hover {
+  border-color: var(--star-gold);
+  color: var(--star-gold);
+  background: rgba(245, 196, 81, 0.1);
 }
 
 .universe-delete-btn:hover {
@@ -1023,7 +1047,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
   .nav-tab, .topnav-status > button, .wb-topbar .btn, .wb-anchor,
   .canvas-overlay-tools .btn, .wb-right .btn, .graph-list-button,
-  .universe-pill, .universe-delete-btn {
+  .universe-pill, .universe-action-btn, .universe-delete-btn {
     min-height: 44px;
   }
 

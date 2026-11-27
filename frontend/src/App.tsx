@@ -16,12 +16,17 @@ import {
   type ApiMode,
 } from './lib/apiClient';
 import { computeInitialLayout } from './lib/graphEngine';
+import { buildRouteCardMarkdown, downloadMarkdownFile } from './lib/exportRoute';
+import { sanitizeDisplayText } from './lib/textUtils';
 import {
   clearAllStorage,
+  clearDraftExploration,
   deleteExplorationAndStar,
+  getDraftExploration,
   getExploration,
   getUiValue,
   listStars,
+  saveDraftExploration,
   setUiValue,
 } from './lib/storage';
 import { DiscoverPage } from './pages/DiscoverPage';
@@ -34,6 +39,7 @@ export function App() {
   const [page, setPage] = useState<PageTab>('discover');
   const [stars, setStars] = useState<Star[]>([]);
   const [activeExploration, setActiveExploration] = useState<Exploration | null>(null);
+  const [draftExploration, setDraftExploration] = useState<Exploration | null>(null);
   const [startingTopic, setStartingTopic] = useState(false);
   const [startError, setStartError] = useState<{ message: string; retry?: () => void } | null>(null);
   const latestExploration = useRef<Exploration | null>(null);
@@ -57,6 +63,10 @@ export function App() {
     // Async responses and pointer events can arrive before React commits a render.
     latestExploration.current = next;
     setActiveExploration(next);
+    if (next && next.status === 'in_progress') {
+      setDraftExploration(next);
+      void saveDraftExploration(next);
+    }
   }, []);
 
   const getActiveExploration = useCallback(() => latestExploration.current, []);
@@ -72,11 +82,17 @@ export function App() {
     return intent;
   };
 
-  // Hydrate saved stars from IndexedDB on load
+  // Hydrate saved stars and any in-progress draft from IndexedDB on load
   useEffect(() => {
     void (async () => {
-      const loadedStars = await listStars();
+      const [loadedStars, loadedDraft] = await Promise.all([
+        listStars(),
+        getDraftExploration(),
+      ]);
       setStars(loadedStars);
+      if (loadedDraft) {
+        setDraftExploration(loadedDraft);
+      }
     })();
   }, []);
 
@@ -183,6 +199,10 @@ export function App() {
         completion: updated.completion,
       });
     }
+    if (draftExploration?.id === updated.id) {
+      setDraftExploration(null);
+      await clearDraftExploration();
+    }
     const refreshed = await listStars();
     setStars(refreshed);
   };
@@ -192,8 +212,34 @@ export function App() {
     if (getActiveExploration()?.id === explorationId) {
       replaceExploration(null);
     }
+    if (draftExploration?.id === explorationId) {
+      setDraftExploration(null);
+      await clearDraftExploration();
+    }
     const refreshed = await listStars();
     setStars(refreshed);
+  };
+
+  const handleResumeDraft = () => {
+    if (!draftExploration) return;
+    cancelTopicOpening();
+    replaceExploration(draftExploration);
+    setPage('explore');
+  };
+
+  const handleDiscardDraft = async () => {
+    setDraftExploration(null);
+    await clearDraftExploration();
+  };
+
+  const handleExportStar = async (explorationId: string) => {
+    const exp = await getExploration(explorationId);
+    if (!exp) return;
+    const rootNode = exp.graph.nodes.find((n) => n.id === exp.graph.rootId);
+    const baseName = sanitizeDisplayText(rootNode?.title || '知脉探索')
+      .replace(/[\\/:*?"<>|]/g, '_')
+      .slice(0, 32);
+    downloadMarkdownFile(`知脉路线卡-${baseName}.md`, buildRouteCardMarkdown(exp));
   };
 
   const handleModeChange = (nextMode: ApiMode) => {
@@ -218,6 +264,7 @@ export function App() {
     const intent = cancelTopicOpening();
     await clearAllStorage();
     setStars([]);
+    setDraftExploration(null);
     if (intent === navigationIntent.current) {
       replaceExploration(null);
       setPage('discover');
@@ -383,11 +430,14 @@ export function App() {
         <ExplorePage
           key={`${mode}:${activeExploration?.id ?? 'empty'}`}
           exploration={activeExploration}
+          draftExploration={draftExploration}
           starredIds={starredExplorationIds}
           getActiveExploration={getActiveExploration}
           onUpdateExploration={updateActiveExploration}
           onBackToDiscover={() => void navigateTo('discover')}
           onStartNewTopic={(topic, entry) => void launchExploration(topic, entry)}
+          onResumeDraft={handleResumeDraft}
+          onDiscardDraft={() => void handleDiscardDraft()}
           onStarSaved={(updated) => void handleStarSaved(updated)}
           onGoUniverse={() => void navigateTo('universe')}
         />
@@ -397,6 +447,7 @@ export function App() {
         <UniversePage
           stars={stars}
           onOpenStar={(id) => void handleOpenSavedStar(id)}
+          onExportStar={(id) => void handleExportStar(id)}
           onDeleteStar={(id) => void handleDeleteStar(id)}
           onGoDiscover={() => void navigateTo('discover')}
         />

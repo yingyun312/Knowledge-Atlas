@@ -242,6 +242,20 @@ export async function deleteExplorationAndStar(explorationId: string): Promise<v
   }
 }
 
+const DRAFT_KEY = 'activeDraftExploration';
+
+export async function saveDraftExploration(exploration: Exploration): Promise<void> {
+  await setUiValue(DRAFT_KEY, exploration);
+}
+
+export async function getDraftExploration(): Promise<Exploration | null> {
+  return getUiValue<Exploration | null>(DRAFT_KEY, null);
+}
+
+export async function clearDraftExploration(): Promise<void> {
+  await setUiValue(DRAFT_KEY, null);
+}
+
 export async function clearAllStorage(): Promise<void> {
   try {
     localStorage.removeItem(FALLBACK_KEY);

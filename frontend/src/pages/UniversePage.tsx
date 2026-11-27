@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Compass, Search, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowRight, Compass, Download, Search, Sparkles, Trash2 } from 'lucide-react';
 import type { Star } from '../types/atlas';
 import { sanitizeDisplayText } from '../lib/textUtils';
+import { computeStarLinks } from '../lib/starConstellation';
 
 interface UniversePageProps {
   stars: Star[];
   onOpenStar: (explorationId: string) => void;
+  onExportStar?: (explorationId: string) => void;
   onDeleteStar?: (explorationId: string) => void;
   onGoDiscover: () => void;
 }
@@ -23,10 +25,12 @@ function deterministicCoord(id: string, index: number): { cx: number; cy: number
 export function UniversePage({
   stars,
   onOpenStar,
+  onExportStar,
   onDeleteStar,
   onGoDiscover,
 }: UniversePageProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [hoveredLinkId, setHoveredLinkId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDomain, setSelectedDomain] = useState<string>('全部');
 
@@ -67,6 +71,22 @@ export function UniversePage({
   const hoveredStar = useMemo(
     () => stars.find((s) => s.id === hoveredId) ?? null,
     [stars, hoveredId],
+  );
+
+  const starCoordMap = useMemo(() => {
+    const map = new Map<string, { cx: number; cy: number; star: Star }>();
+    stars.forEach((star, index) => {
+      const coord = deterministicCoord(star.explorationId, index);
+      map.set(star.id, { ...coord, star });
+    });
+    return map;
+  }, [stars]);
+
+  const constellationLinks = useMemo(() => computeStarLinks(stars), [stars]);
+
+  const hoveredLink = useMemo(
+    () => constellationLinks.find((l) => l.id === hoveredLinkId) ?? null,
+    [constellationLinks, hoveredLinkId],
   );
 
   const hasActiveFilter = Boolean(searchTerm.trim()) || effectiveDomain !== '全部';
@@ -143,8 +163,58 @@ export function UniversePage({
                   <circle key={i} cx={x} cy={y} r={1.4} fill="rgba(255,255,255,0.28)" />
                 ))}
 
-                {stars.map((star, index) => {
-                  const { cx, cy } = deterministicCoord(star.explorationId, index);
+                {/* Explainable constellation links between stars sharing real non-generic domains */}
+                {constellationLinks.map((link) => {
+                  const fromEntry = starCoordMap.get(link.fromId);
+                  const toEntry = starCoordMap.get(link.toId);
+                  if (!fromEntry || !toEntry) return null;
+                  const endpointsVisible =
+                    matchingStarIds.has(link.fromId) && matchingStarIds.has(link.toId);
+                  const isActive =
+                    hoveredLinkId === link.id ||
+                    hoveredId === link.fromId ||
+                    hoveredId === link.toId;
+
+                  return (
+                    <g
+                      key={link.id}
+                      style={{
+                        opacity: endpointsVisible ? 1 : 0.14,
+                        transition: 'opacity 0.15s ease',
+                      }}
+                    >
+                      <line
+                        x1={fromEntry.cx}
+                        y1={fromEntry.cy}
+                        x2={toEntry.cx}
+                        y2={toEntry.cy}
+                        stroke={isActive ? 'rgba(245, 196, 81, 0.72)' : 'rgba(169, 178, 199, 0.34)'}
+                        strokeWidth={isActive ? 2 : 1.2}
+                        strokeDasharray="4 4"
+                      />
+                      <line
+                        x1={fromEntry.cx}
+                        y1={fromEntry.cy}
+                        x2={toEntry.cx}
+                        y2={toEntry.cy}
+                        stroke="transparent"
+                        strokeWidth={14}
+                        style={{ cursor: 'help' }}
+                        tabIndex={endpointsVisible ? 0 : -1}
+                        aria-label={`星群关联：${link.reason}`}
+                        onMouseEnter={() => setHoveredLinkId(link.id)}
+                        onMouseLeave={() => setHoveredLinkId(null)}
+                        onFocus={() => setHoveredLinkId(link.id)}
+                        onBlur={() => setHoveredLinkId(null)}
+                      />
+                    </g>
+                  );
+                })}
+
+                {stars.map((star) => {
+                  const entry = starCoordMap.get(star.id);
+                  if (!entry) return null;
+                  const { cx, cy } = entry;
                   const isMatch = matchingStarIds.has(star.id);
                   const isHover = hoveredId === star.id;
                   const cleanTitle = sanitizeDisplayText(star.title);
@@ -203,7 +273,7 @@ export function UniversePage({
                 })}
               </svg>
 
-              {hoveredStar && (
+              {hoveredStar ? (
                 <div className="sky-hover-bar" role="status">
                   <span style={{ color: 'var(--star-gold)', fontWeight: 600 }}>
                     ★ {sanitizeDisplayText(hoveredStar.title)}
@@ -213,7 +283,17 @@ export function UniversePage({
                     {hoveredStar.sourceCount} 来源
                   </span>
                 </div>
-              )}
+              ) : hoveredLink ? (
+                <div className="sky-hover-bar" role="status">
+                  <span style={{ color: 'var(--star-gold)', fontWeight: 600 }}>
+                    星群关联 · {hoveredLink.reason}
+                  </span>
+                  <span style={{ color: 'var(--sky-text-secondary)' }}>
+                    {sanitizeDisplayText(starCoordMap.get(hoveredLink.fromId)?.star.title)} ↔{' '}
+                    {sanitizeDisplayText(starCoordMap.get(hoveredLink.toId)?.star.title)}
+                  </span>
+                </div>
+              ) : null}
             </>
           )}
         </section>
@@ -345,16 +425,28 @@ export function UniversePage({
                         >
                           重新打开图谱继续探索 <ArrowRight size={13} />
                         </button>
-                        {onDeleteStar && (
-                          <button
-                            type="button"
-                            className="universe-delete-btn"
-                            onClick={() => handleConfirmDelete(star)}
-                            aria-label={`移除探索：${cleanTitle}`}
-                          >
-                            <Trash2 size={13} /> 移除
-                          </button>
-                        )}
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {onExportStar && (
+                            <button
+                              type="button"
+                              className="universe-action-btn"
+                              onClick={() => onExportStar(star.explorationId)}
+                              aria-label={`导出路线卡：${cleanTitle}`}
+                            >
+                              <Download size={13} /> 导出 .md
+                            </button>
+                          )}
+                          {onDeleteStar && (
+                            <button
+                              type="button"
+                              className="universe-delete-btn"
+                              onClick={() => handleConfirmDelete(star)}
+                              aria-label={`移除探索：${cleanTitle}`}
+                            >
+                              <Trash2 size={13} /> 移除
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </article>
                   );

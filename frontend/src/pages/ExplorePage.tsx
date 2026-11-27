@@ -21,6 +21,7 @@ import {
   ChevronDown,
   ChevronRight,
   Compass,
+  Download,
   List,
   Loader2,
   Map as MapIcon,
@@ -44,6 +45,7 @@ import {
 } from '../lib/graphEngine';
 import { EVIDENCE_STATE_META, NODE_TYPE_LABELS, RELATION_LABELS } from '../lib/labels';
 import { sanitizeDisplayText } from '../lib/textUtils';
+import { buildRouteCardMarkdown, downloadMarkdownFile } from '../lib/exportRoute';
 import {
   ConnectionEdge,
   KnowledgeNodeCard,
@@ -59,22 +61,28 @@ const edgeTypes = { connectionEdge: ConnectionEdge };
 
 interface ExplorePageProps {
   exploration: Exploration | null;
+  draftExploration?: Exploration | null;
   starredIds: Set<string>;
   getActiveExploration: () => Exploration | null;
   onUpdateExploration: (next: Exploration) => void;
   onBackToDiscover: () => void;
   onStartNewTopic: (topic: string, entry: 'weak_suggestion' | 'new_topic') => void;
+  onResumeDraft?: () => void;
+  onDiscardDraft?: () => void;
   onStarSaved: (updated: Exploration, star: Star, isUpdate: boolean) => void;
   onGoUniverse: () => void;
 }
 
 function WorkbenchInner({
   exploration,
+  draftExploration,
   starredIds,
   getActiveExploration,
   onUpdateExploration,
   onBackToDiscover,
   onStartNewTopic,
+  onResumeDraft,
+  onDiscardDraft,
   onStarSaved,
   onGoUniverse,
 }: ExplorePageProps) {
@@ -93,6 +101,7 @@ function WorkbenchInner({
   const [mobileDetailCollapsed, setMobileDetailCollapsed] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
   const [newTopicOpen, setNewTopicOpen] = useState(false);
+  const [customFocus, setCustomFocus] = useState('');
   const [collapsedNodeIds, setCollapsedNodeIds] = useState<Set<string>>(() => new Set());
   const mounted = useRef(false);
   const expandInFlight = useRef(false);
@@ -131,6 +140,7 @@ function WorkbenchInner({
       const current = getCurrentExploration();
       if (!current) return;
       setSelection({ kind: 'node', id: nodeId });
+      setCustomFocus('');
       setMobileDetailCollapsed(false);
       setMobileLeftOpen(false);
 
@@ -174,6 +184,7 @@ function WorkbenchInner({
     const nextPath = current.pathNodeIds.slice(0, -1);
     const prevNodeId = nextPath[nextPath.length - 1];
     setSelection({ kind: 'node', id: prevNodeId });
+    setCustomFocus('');
     setMobileDetailCollapsed(false);
     setCollapsedNodeIds((prev) => {
       if (!prev.has(prevNodeId)) return prev;
@@ -333,6 +344,9 @@ function WorkbenchInner({
   );
 
   if (!exploration) {
+    const draftRoot = draftExploration?.graph.nodes.find(
+      (n) => n.id === draftExploration.graph.rootId,
+    );
     return (
       <main className="discover-container">
         <div className="detail-card" style={{ padding: 28, textAlign: 'center' }}>
@@ -341,7 +355,7 @@ function WorkbenchInner({
           <p style={{ margin: '0 0 18px', color: 'var(--text-secondary)', fontSize: 14 }}>
             请先前往「发现」页选择一张认知卡片或搜索问题，或前往「我的星空」恢复已保存的历史探索。
           </p>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-primary" onClick={onBackToDiscover}>
               前往发现首页
             </button>
@@ -350,6 +364,43 @@ function WorkbenchInner({
             </button>
           </div>
         </div>
+
+        {draftExploration && onResumeDraft && (
+          <div
+            className="detail-card"
+            style={{
+              marginTop: 16,
+              padding: 20,
+              border: '1px dashed var(--accent-primary)',
+              background: 'var(--bg-surface)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div>
+                <span className="badge badge-limited" style={{ marginBottom: 6 }}>
+                  本地草稿 · 尚未点亮星星
+                </span>
+                <div style={{ fontSize: 16, fontWeight: 600 }}>
+                  恢复上次未完成草稿：{sanitizeDisplayText(draftRoot?.title) || '未命名探索'}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                  已访问 {draftExploration.visitedNodeIds.length}/{draftExploration.graph.nodes.length} 个节点 ·
+                  保存时间 {new Date(draftExploration.updatedAt).toLocaleString('zh-CN')}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={onResumeDraft}>
+                  恢复继续探索
+                </button>
+                {onDiscardDraft && (
+                  <button type="button" className="btn btn-sm" onClick={onDiscardDraft}>
+                    放弃草稿
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     );
   }
@@ -412,6 +463,23 @@ function WorkbenchInner({
           </button>
           <button type="button" className="btn btn-sm" onClick={() => setNewTopicOpen(true)}>
             <Plus size={14} /> 新建主题
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              const titleSlug = sanitizeDisplayText(rootNode?.title || '知脉探索')
+                .replace(/[\\/:*?"<>|]/g, '_')
+                .slice(0, 32);
+              downloadMarkdownFile(
+                `知脉路线卡-${titleSlug}.md`,
+                buildRouteCardMarkdown(exploration),
+              );
+              setStatusMsg('已导出当前已访问节点的 Markdown 探索路线卡。');
+            }}
+            title="导出当前已访问路径为 Markdown 路线卡"
+          >
+            <Download size={14} /> 导出路线卡
           </button>
           <button
             type="button"
@@ -808,12 +876,28 @@ function WorkbenchInner({
 
               <div>
                 <div className="section-label">按需动态扩展（点击按钮后才发请求）</div>
+                <input
+                  type="text"
+                  className="focus-hint-input"
+                  maxLength={200}
+                  value={customFocus}
+                  onChange={(e) => setCustomFocus(e.target.value)}
+                  placeholder="可选：指定追问角度，如「中小团队成本对比」"
+                  aria-label="自定义扩展关注点"
+                  disabled={Boolean(expanding)}
+                />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
                     disabled={Boolean(expanding)}
-                    onClick={() => void handleExpand(selectedNode.id, 'lateral')}
+                    onClick={() =>
+                      void handleExpand(
+                        selectedNode.id,
+                        'lateral',
+                        customFocus.trim() || undefined,
+                      )
+                    }
                   >
                     {expanding === 'lateral' ? (
                       <>
@@ -829,7 +913,13 @@ function WorkbenchInner({
                     type="button"
                     className="btn btn-sm"
                     disabled={Boolean(expanding)}
-                    onClick={() => void handleExpand(selectedNode.id, 'vertical')}
+                    onClick={() =>
+                      void handleExpand(
+                        selectedNode.id,
+                        'vertical',
+                        customFocus.trim() || undefined,
+                      )
+                    }
                   >
                     {expanding === 'vertical' ? (
                       <>
@@ -842,6 +932,25 @@ function WorkbenchInner({
                     )}
                   </button>
                 </div>
+                {customFocus.trim() && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ width: '100%', marginTop: 8 }}
+                    disabled={Boolean(expanding)}
+                    onClick={() =>
+                      void handleExpand(selectedNode.id, 'blindspot', customFocus.trim())
+                    }
+                  >
+                    {expanding === 'blindspot' ? (
+                      <>
+                        <Loader2 size={13} /> 正在追查…
+                      </>
+                    ) : (
+                      '按此关注点追查条件/盲区'
+                    )}
+                  </button>
+                )}
               </div>
 
               <div>

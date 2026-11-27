@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, Sparkles, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, Sparkles, CheckCircle2, AlertCircle, Copy, Download } from 'lucide-react';
 import type {
   Exploration,
   RecapExplorationResponseData,
@@ -9,6 +9,7 @@ import { buildRecapRequest, evaluateStarEligibility } from '../lib/graphEngine';
 import { apiRecapExploration } from '../lib/apiClient';
 import { saveExplorationAndStar } from '../lib/storage';
 import { sanitizeDisplayText } from '../lib/textUtils';
+import { buildRouteCardMarkdown, downloadMarkdownFile } from '../lib/exportRoute';
 
 interface RecapModalProps {
   exploration: Exploration;
@@ -33,7 +34,8 @@ export function RecapModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [savedResult, setSavedResult] = useState<{ isUpdate: boolean } | null>(null);
+  const [savedResult, setSavedResult] = useState<{ isUpdate: boolean; exploration: Exploration } | null>(null);
+  const [copied, setCopied] = useState(false);
   const initialRecapRequested = useRef(false);
 
   const loadRecap = async () => {
@@ -90,7 +92,7 @@ export function RecapModal({
     try {
       const { star, isUpdate } = await saveExplorationAndStar(updated);
       setSaving(false);
-      setSavedResult({ isUpdate });
+      setSavedResult({ isUpdate, exploration: updated });
       onSaved(updated, star, isUpdate);
     } catch (err) {
       setSaving(false);
@@ -142,6 +144,34 @@ export function RecapModal({
               「{sanitizeDisplayText(rootNode?.title)}」已保存到当前浏览器（刷新页面后仍可从我的星空完整恢复图谱与路径）。
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const titleSlug = sanitizeDisplayText(rootNode?.title || '知脉探索')
+                    .replace(/[\\/:*?"<>|]/g, '_')
+                    .slice(0, 32);
+                  downloadMarkdownFile(
+                    `知脉路线卡-${titleSlug}.md`,
+                    buildRouteCardMarkdown(savedResult.exploration),
+                  );
+                }}
+              >
+                <Download size={14} /> 导出路线卡 (.md)
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  if (recap?.summary && navigator.clipboard?.writeText) {
+                    void navigator.clipboard.writeText(sanitizeDisplayText(recap.summary));
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1800);
+                  }
+                }}
+              >
+                <Copy size={14} /> {copied ? '已复制总结' : '复制总结'}
+              </button>
               <button type="button" className="btn" onClick={onClose}>
                 留在工作台继续探索
               </button>
