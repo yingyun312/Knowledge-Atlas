@@ -420,6 +420,9 @@ export function App() {
           onStartFromSearch={(topic) => void launchExploration(topic, 'search')}
           onStartFromCard={(card) => void launchExploration(card.topic, 'card', card)}
           refreshSignal={discoverRefreshKey}
+          draftExploration={draftExploration}
+          onResumeDraft={handleResumeDraft}
+          onDiscardDraft={() => void handleDiscardDraft()}
         />
       )}
 

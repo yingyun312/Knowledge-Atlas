@@ -377,9 +377,81 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 18px 0 16px;
+  margin: 18px 0 12px;
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+.discover-draft-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  background: var(--bg-surface);
+  border: 1px dashed var(--accent-primary);
+  border-radius: 12px;
+}
+
+.discover-draft-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.discover-draft-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.discover-draft-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.discover-draft-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.discover-filter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.discover-filter-chip {
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.discover-filter-chip:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.discover-filter-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  font-weight: 600;
 }
 
 .card-grid {
@@ -425,6 +497,44 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   color: var(--text-secondary);
 }
 
+.discover-quick-preview {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.discover-quick-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.discover-quick-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.discover-quick-sources {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.discover-quick-source-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .discover-card-footer {
   margin-top: auto;
   padding-top: 12px;
@@ -433,6 +543,13 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   align-items: flex-end;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+.discover-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -1047,8 +1164,17 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
   .nav-tab, .topnav-status > button, .wb-topbar .btn, .wb-anchor,
   .canvas-overlay-tools .btn, .wb-right .btn, .graph-list-button,
-  .universe-pill, .universe-action-btn, .universe-delete-btn {
+  .universe-pill, .universe-action-btn, .universe-delete-btn,
+  .universe-page .btn, .discover-draft-actions .btn, .discover-card-actions .btn {
     min-height: 44px;
+  }
+
+  .discover-filter-chip {
+    min-height: 36px;
+  }
+
+  .discover-draft-bar {
+    padding: 12px;
   }
 
   .workbench {

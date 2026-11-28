@@ -1,6 +1,15 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, ExternalLink, Loader2, RefreshCw, Search } from 'lucide-react';
-import type { DiscoverCard, DiscoverResponseData } from '../types/atlas';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  History,
+  Loader2,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
+import type { DiscoverCard, DiscoverResponseData, Exploration } from '../types/atlas';
 import { apiDiscover } from '../lib/apiClient';
 import { DISCOVER_MODE_LABELS, SOURCE_ACCESS_LABELS } from '../lib/labels';
 import { sanitizeDisplayText } from '../lib/textUtils';
@@ -14,6 +23,9 @@ interface DiscoverPageProps {
   onStartFromSearch: (topic: string) => void;
   onStartFromCard: (card: DiscoverCard) => void;
   refreshSignal: number;
+  draftExploration?: Exploration | null;
+  onResumeDraft?: () => void;
+  onDiscardDraft?: () => void;
 }
 
 export function DiscoverPage({
@@ -23,12 +35,17 @@ export function DiscoverPage({
   onStartFromSearch,
   onStartFromCard,
   refreshSignal,
+  draftExploration,
+  onResumeDraft,
+  onDiscardDraft,
 }: DiscoverPageProps) {
   const [query, setQuery] = useState('');
   const [inputError, setInputError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [data, setData] = useState<DiscoverResponseData | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>('全部');
+  const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
 
   const fetchCards = async () => {
     setLoading(true);
@@ -45,6 +62,44 @@ export function DiscoverPage({
   useEffect(() => {
     void fetchCards();
   }, [refreshSignal]);
+
+  const categories = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const card of data?.cards ?? []) {
+      const cat = sanitizeDisplayText(card.category).trim();
+      if (cat && !seen.has(cat)) {
+        seen.add(cat);
+        list.push(cat);
+      }
+    }
+    return list;
+  }, [data]);
+
+  const effectiveCategory =
+    selectedCategory === '全部' || categories.includes(selectedCategory)
+      ? selectedCategory
+      : '全部';
+
+  const visibleCards = useMemo(() => {
+    const cards = data?.cards ?? [];
+    if (effectiveCategory === '全部') return cards;
+    return cards.filter(
+      (card) => sanitizeDisplayText(card.category).trim() === effectiveCategory,
+    );
+  }, [data, effectiveCategory]);
+
+  const draftRootTitle = useMemo(() => {
+    if (!draftExploration) return '';
+    const rootNode = draftExploration.graph.nodes.find(
+      (n) => n.id === draftExploration.graph.rootId,
+    );
+    return sanitizeDisplayText(rootNode?.title || '未命名探索');
+  }, [draftExploration]);
+
+  const toggleQuickPreview = (cardId: string) => {
+    setExpandedCardIds((prev) => ({ ...prev, [cardId]: !prev[cardId] }));
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,6 +155,40 @@ export function DiscoverPage({
         {startError}
       </section>
 
+      {draftExploration && onResumeDraft && (
+        <section className="discover-draft-bar" aria-label="本地未完成探索草稿">
+          <div className="discover-draft-info">
+            <span className="badge badge-limited">
+              <History size={11} /> 本地草稿 · 未点亮星星
+            </span>
+            <div className="discover-draft-title">
+              上次正在探索：{draftRootTitle}
+            </div>
+            <div className="discover-draft-meta">
+              已阅读 {draftExploration.visitedNodeIds.length}/{draftExploration.graph.nodes.length} 个节点
+            </div>
+          </div>
+          <div className="discover-draft-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={onResumeDraft}
+            >
+              继续未完成的探索
+            </button>
+            {onDiscardDraft && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={onDiscardDraft}
+              >
+                丢弃草稿
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       <div className="discover-meta-bar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span>内容来源模式：</span>
@@ -108,12 +197,36 @@ export function DiscoverPage({
           ) : data ? (
             <span className="badge badge-live">{DISCOVER_MODE_LABELS[data.mode]}</span>
           ) : null}
-          {data?.notice && <span>{data.notice}</span>}
+          {data?.notice && <span>{sanitizeDisplayText(data.notice)}</span>}
         </div>
         <button type="button" className="btn btn-sm" onClick={fetchCards} disabled={loading}>
           <RefreshCw size={12} /> 刷新卡片
         </button>
       </div>
+
+      {!loading && !loadError && categories.length >= 2 && (
+        <div className="discover-filter-row" role="group" aria-label="按主题领域筛选认知卡片">
+          <button
+            type="button"
+            className={`discover-filter-chip ${effectiveCategory === '全部' ? 'active' : ''}`}
+            aria-pressed={effectiveCategory === '全部'}
+            onClick={() => setSelectedCategory('全部')}
+          >
+            全部（{data?.cards.length ?? 0}）
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`discover-filter-chip ${effectiveCategory === cat ? 'active' : ''}`}
+              aria-pressed={effectiveCategory === cat}
+              onClick={() => setSelectedCategory(cat)}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      )}
 
       {loading && (
         <div className="detail-card" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -136,22 +249,77 @@ export function DiscoverPage({
         </div>
       )}
 
-      {!loading && !loadError && data && data.cards.length > 0 && (
+      {!loading && !loadError && data && visibleCards.length > 0 && (
         <section className="card-grid" aria-label="轻漫游认知卡片列表">
-          {data.cards.map((card) => {
+          {visibleCards.map((card) => {
             const firstSrc = card.sources[0];
+            const cleanCategory = sanitizeDisplayText(card.category);
+            const cleanBoundary = card.boundary ? sanitizeDisplayText(card.boundary) : '';
+            const cleanDirection = card.suggestedDirection
+              ? sanitizeDisplayText(card.suggestedDirection)
+              : '';
+            const cleanFirstSnippet = firstSrc?.snippet
+              ? sanitizeDisplayText(firstSrc.snippet)
+              : '';
+            const extraSources = card.sources.slice(1);
+            const hasQuickPreview =
+              Boolean(cleanDirection) || Boolean(cleanFirstSnippet) || extraSources.length > 0;
+            const isExpanded = Boolean(expandedCardIds[card.id]);
+
             return (
               <article key={card.id} className="discover-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <span className="badge badge-domain">{card.category}</span>
+                  <span className="badge badge-domain">{cleanCategory}</span>
                   {data.isMock && <span className="badge badge-mock">Mock 示例</span>}
                 </div>
 
                 <h3>{sanitizeDisplayText(card.topic)}</h3>
                 <p className="discover-card-summary">{sanitizeDisplayText(card.summary)}</p>
 
-                {card.boundary && (
-                  <div className="discover-card-boundary">{card.boundary}</div>
+                {cleanBoundary && (
+                  <div className="discover-card-boundary">{cleanBoundary}</div>
+                )}
+
+                {hasQuickPreview && isExpanded && (
+                  <div className="discover-quick-preview" aria-label="快速拆解预览">
+                    {cleanDirection && (
+                      <div className="discover-quick-block">
+                        <span className="discover-quick-label">建议切入方向</span>
+                        <div>{cleanDirection}</div>
+                      </div>
+                    )}
+                    {cleanFirstSnippet && (
+                      <div className="discover-quick-block">
+                        <span className="discover-quick-label">来源摘要摘录</span>
+                        <div>{cleanFirstSnippet}</div>
+                      </div>
+                    )}
+                    {extraSources.length > 0 && (
+                      <div className="discover-quick-block">
+                        <span className="discover-quick-label">补充参考来源</span>
+                        <ul className="discover-quick-sources">
+                          {extraSources.map((src) => (
+                            <li key={src.id}>
+                              <a
+                                className="source-link"
+                                href={src.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ fontSize: 12 }}
+                              >
+                                <span>{sanitizeDisplayText(src.title)}</span>
+                                <ExternalLink size={11} style={{ flexShrink: 0 }} />
+                              </a>
+                              <div className="discover-quick-source-meta">
+                                {src.author ? sanitizeDisplayText(src.author) : '作者信息未提供'} ·{' '}
+                                {SOURCE_ACCESS_LABELS[src.access]}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 <div className="discover-card-footer">
@@ -169,7 +337,7 @@ export function DiscoverPage({
                           <ExternalLink size={12} style={{ flexShrink: 0 }} />
                         </a>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                          {firstSrc.author ? firstSrc.author : '作者信息未提供'} ·{' '}
+                          {firstSrc.author ? sanitizeDisplayText(firstSrc.author) : '作者信息未提供'} ·{' '}
                           {SOURCE_ACCESS_LABELS[firstSrc.access]}
                         </div>
                       </>
@@ -180,14 +348,34 @@ export function DiscoverPage({
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={startingTopic}
-                    onClick={() => onStartFromCard(card)}
-                  >
-                    开始探索 <ArrowRight size={13} />
-                  </button>
+                  <div className="discover-card-actions">
+                    {hasQuickPreview && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleQuickPreview(card.id)}
+                      >
+                        {isExpanded ? (
+                          <>
+                            收起拆解 <ChevronUp size={13} />
+                          </>
+                        ) : (
+                          <>
+                            快速拆解 <ChevronDown size={13} />
+                          </>
+                        )}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={startingTopic}
+                      onClick={() => onStartFromCard(card)}
+                    >
+                      开始探索 <ArrowRight size={13} />
+                    </button>
+                  </div>
                 </div>
               </article>
             );
