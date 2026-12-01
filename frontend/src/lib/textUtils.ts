@@ -46,3 +46,23 @@ export function sanitizeDisplayText(raw: string | null | undefined): string {
 
   return decoded.replace(/\s+/g, ' ').trim();
 }
+
+/**
+ * Validate external URLs for safe rendering in links and exported Markdown.
+ * Accepts only http:// and https:// URLs; returns normalized href or null.
+ */
+export function getSafeExternalUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

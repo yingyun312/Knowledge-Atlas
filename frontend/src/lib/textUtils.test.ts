@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeDisplayText } from './textUtils';
+import { getSafeExternalUrl, sanitizeDisplayText } from './textUtils';
 
 describe('sanitizeDisplayText', () => {
   it('strips Zhihu search highlight tags and breaks cleanly', () => {
@@ -27,5 +27,26 @@ describe('sanitizeDisplayText', () => {
     expect(sanitizeDisplayText('&#1114112; &#x110000; &#xD800; &#0; &#X1F680;')).toBe(
       '&#1114112; &#x110000; &#xD800; &#0; 🚀',
     );
+  });
+});
+
+describe('getSafeExternalUrl', () => {
+  it('accepts valid https and http URLs and trims surrounding spaces', () => {
+    expect(getSafeExternalUrl('  https://www.zhihu.com/question/12345  ')).toBe(
+      'https://www.zhihu.com/question/12345',
+    );
+    expect(getSafeExternalUrl('http://example.com/path?q=1')).toBe(
+      'http://example.com/path?q=1',
+    );
+  });
+
+  it('rejects unsafe schemes, relative paths, and blank inputs', () => {
+    expect(getSafeExternalUrl('javascript:alert(1)')).toBeNull();
+    expect(getSafeExternalUrl('  JAVASCRIPT:void(0)')).toBeNull();
+    expect(getSafeExternalUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
+    expect(getSafeExternalUrl('/relative/path')).toBeNull();
+    expect(getSafeExternalUrl('   ')).toBeNull();
+    expect(getSafeExternalUrl(null)).toBeNull();
+    expect(getSafeExternalUrl(undefined)).toBeNull();
   });
 });

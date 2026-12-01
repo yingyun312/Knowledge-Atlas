@@ -1,6 +1,6 @@
 import type { Exploration } from '../types/atlas';
 import { EVIDENCE_STATE_META, NODE_TYPE_LABELS, RELATION_LABELS, SOURCE_ACCESS_LABELS } from './labels';
-import { sanitizeDisplayText } from './textUtils';
+import { getSafeExternalUrl, sanitizeDisplayText } from './textUtils';
 
 /**
  * Build a portable Markdown route card strictly from visited nodes & their referenced sources.
@@ -94,9 +94,12 @@ export function buildRouteCardMarkdown(exploration: Exploration): string {
   } else {
     lines.push('');
     usedSources.forEach((src, i) => {
+      const cleanTitle = sanitizeDisplayText(src.title);
+      const safeUrl = getSafeExternalUrl(src.url);
       const author = src.author ? sanitizeDisplayText(src.author) : '作者信息未提供';
       const access = SOURCE_ACCESS_LABELS[src.access];
-      lines.push(`${i + 1}. [${sanitizeDisplayText(src.title)}](${src.url}) — ${author}（${access}）`);
+      const titlePart = safeUrl ? `[${cleanTitle}](${safeUrl})` : `${cleanTitle}（链接格式不可用）`;
+      lines.push(`${i + 1}. ${titlePart} — ${author}（${access}）`);
     });
   }
 

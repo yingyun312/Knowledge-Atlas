@@ -12,7 +12,7 @@ import {
 import type { DiscoverCard, DiscoverResponseData, Exploration } from '../types/atlas';
 import { apiDiscover } from '../lib/apiClient';
 import { DISCOVER_MODE_LABELS, SOURCE_ACCESS_LABELS } from '../lib/labels';
-import { sanitizeDisplayText } from '../lib/textUtils';
+import { getSafeExternalUrl, sanitizeDisplayText } from '../lib/textUtils';
 
 const MAX_TOPIC_LENGTH = 200;
 
@@ -141,7 +141,7 @@ export function DiscoverPage({
           <button type="submit" className="btn btn-primary" disabled={startingTopic}>
             {startingTopic ? (
               <>
-                <Loader2 size={15} /> 正在检索…
+                <Loader2 size={15} className="spin" /> 正在检索…
               </>
             ) : (
               <>
@@ -230,7 +230,7 @@ export function DiscoverPage({
 
       {loading && (
         <div className="detail-card" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Loader2 size={16} /> 正在加载轻漫游认知卡片…
+          <Loader2 size={16} className="spin" /> 正在加载轻漫游认知卡片…
         </div>
       )}
 
@@ -298,24 +298,34 @@ export function DiscoverPage({
                       <div className="discover-quick-block">
                         <span className="discover-quick-label">补充参考来源</span>
                         <ul className="discover-quick-sources">
-                          {extraSources.map((src) => (
-                            <li key={src.id}>
-                              <a
-                                className="source-link"
-                                href={src.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{ fontSize: 12 }}
-                              >
-                                <span>{sanitizeDisplayText(src.title)}</span>
-                                <ExternalLink size={11} style={{ flexShrink: 0 }} />
-                              </a>
-                              <div className="discover-quick-source-meta">
-                                {src.author ? sanitizeDisplayText(src.author) : '作者信息未提供'} ·{' '}
-                                {SOURCE_ACCESS_LABELS[src.access]}
-                              </div>
-                            </li>
-                          ))}
+                          {extraSources.map((src) => {
+                            const safeExtraUrl = getSafeExternalUrl(src.url);
+                            const cleanExtraTitle = sanitizeDisplayText(src.title);
+                            return (
+                              <li key={src.id}>
+                                {safeExtraUrl ? (
+                                  <a
+                                    className="source-link"
+                                    href={safeExtraUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ fontSize: 12 }}
+                                  >
+                                    <span>{cleanExtraTitle}</span>
+                                    <ExternalLink size={11} style={{ flexShrink: 0 }} />
+                                  </a>
+                                ) : (
+                                  <span style={{ fontSize: 12, color: 'var(--text-primary)', fontWeight: 500 }}>
+                                    {cleanExtraTitle}（链接格式不可用）
+                                  </span>
+                                )}
+                                <div className="discover-quick-source-meta">
+                                  {src.author ? sanitizeDisplayText(src.author) : '作者信息未提供'} ·{' '}
+                                  {SOURCE_ACCESS_LABELS[src.access]}
+                                </div>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     )}
@@ -326,16 +336,26 @@ export function DiscoverPage({
                   <div style={{ flex: 1, minWidth: 160 }}>
                     {firstSrc ? (
                       <>
-                        <a
-                          className="source-link"
-                          href={firstSrc.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ fontSize: 12 }}
-                        >
-                          <span>{sanitizeDisplayText(firstSrc.title)}</span>
-                          <ExternalLink size={12} style={{ flexShrink: 0 }} />
-                        </a>
+                        {(() => {
+                          const safeFirstUrl = getSafeExternalUrl(firstSrc.url);
+                          const cleanFirstTitle = sanitizeDisplayText(firstSrc.title);
+                          return safeFirstUrl ? (
+                            <a
+                              className="source-link"
+                              href={safeFirstUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ fontSize: 12 }}
+                            >
+                              <span>{cleanFirstTitle}</span>
+                              <ExternalLink size={12} style={{ flexShrink: 0 }} />
+                            </a>
+                          ) : (
+                            <span style={{ fontSize: 12, color: 'var(--text-primary)', fontWeight: 500 }}>
+                              {cleanFirstTitle}（链接格式不可用）
+                            </span>
+                          );
+                        })()}
                         <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                           {firstSrc.author ? sanitizeDisplayText(firstSrc.author) : '作者信息未提供'} ·{' '}
                           {SOURCE_ACCESS_LABELS[firstSrc.access]}

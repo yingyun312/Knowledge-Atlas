@@ -814,7 +814,7 @@ function WorkbenchInner({
                   <strong>关键适用条件</strong>
                   <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
                     {selectedNode.conditions.map((c) => (
-                      <li key={c}>{c}</li>
+                      <li key={c}>{sanitizeDisplayText(c)}</li>
                     ))}
                   </ul>
                 </div>
@@ -842,7 +842,7 @@ function WorkbenchInner({
                         看完整边解释
                       </button>
                     </div>
-                    <div style={{ color: 'var(--text-secondary)' }}>{incoming.rootReason}</div>
+                    <div style={{ color: 'var(--text-secondary)' }}>{sanitizeDisplayText(incoming.rootReason)}</div>
                   </div>
                 );
               })()}
@@ -853,7 +853,7 @@ function WorkbenchInner({
                     <AlertTriangle size={14} color="#B45309" /> 认知盲区 / 待核查前提
                   </div>
                   <p style={{ margin: '6px 0 10px', color: 'var(--text-primary)' }}>
-                    {selectedNode.blindSpot}
+                    {sanitizeDisplayText(selectedNode.blindSpot)}
                   </p>
                   <button
                     type="button"
@@ -865,7 +865,7 @@ function WorkbenchInner({
                   >
                     {expanding === 'blindspot' ? (
                       <>
-                        <Loader2 size={13} /> 正在检索盲区…
+                        <Loader2 size={13} className="spin" /> 正在检索盲区…
                       </>
                     ) : (
                       '沿此盲区继续检索'
@@ -901,7 +901,7 @@ function WorkbenchInner({
                   >
                     {expanding === 'lateral' ? (
                       <>
-                        <Loader2 size={13} /> 拓展中…
+                        <Loader2 size={13} className="spin" /> 拓展中…
                       </>
                     ) : (
                       <>
@@ -923,7 +923,7 @@ function WorkbenchInner({
                   >
                     {expanding === 'vertical' ? (
                       <>
-                        <Loader2 size={13} /> 深入中…
+                        <Loader2 size={13} className="spin" /> 深入中…
                       </>
                     ) : (
                       <>
@@ -944,7 +944,7 @@ function WorkbenchInner({
                   >
                     {expanding === 'blindspot' ? (
                       <>
-                        <Loader2 size={13} /> 正在追查…
+                        <Loader2 size={13} className="spin" /> 正在追查…
                       </>
                     ) : (
                       '按此关注点追查条件/盲区'
@@ -977,7 +977,7 @@ function WorkbenchInner({
       {/* Bottom Status Bar */}
       <div className="wb-statusbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {expanding && <Loader2 size={13} />}
+          {expanding && <Loader2 size={13} className="spin" />}
           <span>{statusMsg}</span>
         </div>
         {lastRetry && (

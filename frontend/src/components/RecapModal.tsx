@@ -35,7 +35,7 @@ export function RecapModal({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedResult, setSavedResult] = useState<{ isUpdate: boolean; exploration: Exploration } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const initialRecapRequested = useRef(false);
 
   const loadRecap = async () => {
@@ -61,13 +61,13 @@ export function RecapModal({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !saving) {
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, saving]);
 
   const handleConfirmSave = async () => {
     if (!recap) return;
@@ -104,12 +104,38 @@ export function RecapModal({
     }
   };
 
+  const handleCopySummary = async () => {
+    if (!recap?.summary || !navigator.clipboard?.writeText) {
+      setCopyStatus('failed');
+      setTimeout(() => setCopyStatus('idle'), 2000);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(sanitizeDisplayText(recap.summary));
+      setCopyStatus('copied');
+      setTimeout(() => setCopyStatus('idle'), 1800);
+    } catch {
+      setCopyStatus('failed');
+      setTimeout(() => setCopyStatus('idle'), 2000);
+    }
+  };
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <div className="modal-card">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="recapModalTitle"
+      onClick={() => {
+        if (!saving) onClose();
+      }}
+    >
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         {!eligibility.eligible ? (
           <>
-            <h2 style={{ margin: '0 0 8px', fontSize: 18 }}>尚未满足点亮星星的最小条件</h2>
+            <h2 id="recapModalTitle" style={{ margin: '0 0 8px', fontSize: 18 }}>
+              尚未满足点亮星星的最小条件
+            </h2>
             <p style={{ margin: '0 0 12px', fontSize: 14, color: 'var(--text-secondary)' }}>
               知脉的一颗星只记录真实完成并有收获的主题探索，不以机械点击发星：
             </p>
@@ -137,7 +163,7 @@ export function RecapModal({
         ) : savedResult ? (
           <div style={{ textAlign: 'center', padding: '16px 8px' }}>
             <div className="star-burst-icon">★</div>
-            <h2 style={{ margin: '10px 0 8px', fontSize: 20 }}>
+            <h2 id="recapModalTitle" style={{ margin: '10px 0 8px', fontSize: 20 }}>
               {savedResult.isUpdate ? '已更新该颗星的探索记录' : '已点亮一颗新的知识星星'}
             </h2>
             <p style={{ margin: '0 0 18px', fontSize: 14, color: 'var(--text-secondary)' }}>
@@ -162,15 +188,14 @@ export function RecapModal({
               <button
                 type="button"
                 className="btn"
-                onClick={() => {
-                  if (recap?.summary && navigator.clipboard?.writeText) {
-                    void navigator.clipboard.writeText(sanitizeDisplayText(recap.summary));
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1800);
-                  }
-                }}
+                onClick={() => void handleCopySummary()}
               >
-                <Copy size={14} /> {copied ? '已复制总结' : '复制总结'}
+                <Copy size={14} />{' '}
+                {copyStatus === 'copied'
+                  ? '已复制总结'
+                  : copyStatus === 'failed'
+                    ? '复制失败'
+                    : '复制总结'}
               </button>
               <button type="button" className="btn" onClick={onClose}>
                 留在工作台继续探索
@@ -182,7 +207,9 @@ export function RecapModal({
           </div>
         ) : (
           <>
-            <h2 style={{ margin: '0 0 8px', fontSize: 18 }}>探索回归总结（仅基于已访问节点）</h2>
+            <h2 id="recapModalTitle" style={{ margin: '0 0 8px', fontSize: 18 }}>
+              探索回归总结（仅基于已访问节点）
+            </h2>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
               原始主题：{sanitizeDisplayText(rootNode?.title)} · 已阅读 {exploration.visitedNodeIds.length} 个节点
             </div>
@@ -238,7 +265,7 @@ export function RecapModal({
                 {recap.evidenceNotice && (
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                     <strong>证据范围说明：</strong>
-                    {recap.evidenceNotice}
+                    {sanitizeDisplayText(recap.evidenceNotice)}
                   </div>
                 )}
 

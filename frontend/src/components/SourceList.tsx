@@ -1,7 +1,7 @@
 import { ExternalLink, AlertTriangle } from 'lucide-react';
 import type { Source } from '../types/atlas';
 import { SOURCE_ACCESS_LABELS } from '../lib/labels';
-import { sanitizeDisplayText } from '../lib/textUtils';
+import { getSafeExternalUrl, sanitizeDisplayText } from '../lib/textUtils';
 
 interface SourceListProps {
   sources: Source[];
@@ -22,49 +22,61 @@ export function SourceList({
 
   return (
     <div>
-      {sources.map((src) => (
-        <div key={src.id} className="source-item">
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'flex-start' }}>
-            <a
-              className="source-link"
-              href={src.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>{sanitizeDisplayText(src.title)}</span>
-              <ExternalLink size={12} style={{ flexShrink: 0 }} />
-            </a>
-          </div>
+      {sources.map((src) => {
+        const cleanTitle = sanitizeDisplayText(src.title);
+        const safeUrl = getSafeExternalUrl(src.url);
+        const cleanAuthor = src.author ? sanitizeDisplayText(src.author) : '';
 
-          <div
-            style={{
-              fontSize: 11,
-              color: 'var(--text-muted)',
-              margin: '4px 0',
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 6,
-            }}
-          >
-            <span>{src.author ? src.author : '作者信息未提供'}</span>
-            <span>·</span>
-            <strong style={{ color: 'var(--text-secondary)' }}>
-              {SOURCE_ACCESS_LABELS[src.access]}
-            </strong>
-            {src.available === false && (
-              <span style={{ color: '#B91C1C', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                <AlertTriangle size={11} /> 原链接可能已失效
-              </span>
+        return (
+          <div key={src.id} className="source-item">
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'flex-start' }}>
+              {safeUrl ? (
+                <a
+                  className="source-link"
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>{cleanTitle}</span>
+                  <ExternalLink size={12} style={{ flexShrink: 0 }} />
+                </a>
+              ) : (
+                <span style={{ color: 'var(--text-primary)', fontWeight: 500, fontSize: 13 }}>
+                  {cleanTitle}（链接格式不可用）
+                </span>
+              )}
+            </div>
+
+            <div
+              style={{
+                fontSize: 11,
+                color: 'var(--text-muted)',
+                margin: '4px 0',
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 6,
+              }}
+            >
+              <span>{cleanAuthor || '作者信息未提供'}</span>
+              <span>·</span>
+              <strong style={{ color: 'var(--text-secondary)' }}>
+                {SOURCE_ACCESS_LABELS[src.access]}
+              </strong>
+              {src.available === false && (
+                <span style={{ color: '#B91C1C', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                  <AlertTriangle size={11} /> 原链接可能已失效
+                </span>
+              )}
+            </div>
+
+            {src.snippet && (
+              <div style={{ color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                {sanitizeDisplayText(src.snippet)}
+              </div>
             )}
           </div>
-
-          {src.snippet && (
-            <div style={{ color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              {sanitizeDisplayText(src.snippet)}
-            </div>
-          )}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

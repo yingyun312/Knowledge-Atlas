@@ -1065,8 +1065,16 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   100% { transform: scale(1); }
 }
 
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .star-burst-icon { animation: none; }
+  .star-burst-icon, .spin { animation: none; }
 }
 
 /* Mobile & Narrow Screen Responsive Rules */
