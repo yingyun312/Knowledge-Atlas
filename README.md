@@ -21,12 +21,16 @@ knowledge-atlas/
 │   ├── api-contract.v1.md
 │   ├── types.v1.ts
 │   └── mocks/
-├── docs/                      # UI/UX 设计规范、可点击交互线框、产品说明计划书、部署指南与验收剧本
+├── docs/                      # 设计规范、交互线框、说明书、部署指南、原创声明、演示脚本与验收手册
 │   ├── design/
 │   │   ├── ui-ux-spec.md
 │   │   └── wireframe.html
+│   ├── deploy-frontend-guide.md
+│   ├── demo-video-and-pitch-script.md
+│   ├── originality-and-third-party-b.md
 │   ├── product-plan-draft.md
-│   └── qa-and-demo-kit.md
+│   ├── qa-and-demo-kit.md
+│   └── submission-runbook-b.md
 ├── backend/                   # 成员 A：FastAPI 知识引擎与知乎官方接口适配
 ├── .env.example               # 环境变量名称模板（不含任何真实密钥）
 └── README.md
@@ -52,12 +56,13 @@ npm run dev
 
 当前后端提供健康检查、开发期来源搜索（`APP_ENV=production` 时自动关闭调试搜索并开启限流）、热榜发现、初始图谱、图谱扩展和回归总结。Live 模式已在本机验通真实扩展、总结预览、点星和刷新复开，公网分离部署与最终候选版验收待配置。
 
-运行前端单元测试与生产构建检查：
+运行前端单元测试、生产构建与发布产物安全检查：
 
 ```bash
 cd frontend
 npm test
 npm run build
+npm run check:release
 ```
 
 ### 启动后端搜索底座
