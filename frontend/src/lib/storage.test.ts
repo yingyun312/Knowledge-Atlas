@@ -199,4 +199,14 @@ describe('storage fallback & idempotent star persistence', () => {
     await clearDraftExploration();
     expect(await getDraftExploration()).toBeNull();
   });
+
+  it('swallows quota errors on non-critical UI and draft saves without crashing navigation', async () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+    });
+
+    await expect(setUiValue('discoverScrollY', 240)).resolves.toBeUndefined();
+    const draft = { ...makeCompletedExploration('exp_draft_quota'), status: 'in_progress' as const };
+    await expect(saveDraftExploration(draft)).resolves.toBeUndefined();
+  });
 });

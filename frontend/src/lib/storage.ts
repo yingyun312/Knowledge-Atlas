@@ -27,8 +27,25 @@ function writeFallback(data: FallbackPayload): void {
   localStorage.setItem(FALLBACK_KEY, JSON.stringify(data));
 }
 
+function tryWriteFallback(data: FallbackPayload): void {
+  try {
+    writeFallback(data);
+  } catch {
+    // Non-critical UI state / draft writes should not crash navigation if storage is full
+  }
+}
+
 function canUseIndexedDB(): boolean {
   return typeof indexedDB !== 'undefined';
+}
+
+async function withOpenedDB<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
+  const db = await openDB();
+  try {
+    return await fn(db);
+  } finally {
+    db.close();
+  }
 }
 
 function openDB(): Promise<IDBDatabase> {
@@ -122,14 +139,13 @@ export async function listStars(): Promise<Star[]> {
   }
 
   try {
-    const db = await openDB();
-    const stars = await new Promise<Star[]>((resolve, reject) => {
+    const stars = await withOpenedDB((db) => new Promise<Star[]>((resolve, reject) => {
       const tx = db.transaction(STORE_STARS, 'readonly');
       const req = tx.objectStore(STORE_STARS).getAll();
       req.onsuccess = () => resolve((req.result as Star[]) ?? []);
       req.onerror = () => reject(req.error);
-    });
-    db.close();
+      tx.onabort = () => reject(tx.error ?? new Error('读取星空事务被中止'));
+    }));
     return stars.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   } catch {
     const data = readFallback();
@@ -143,15 +159,13 @@ export async function getExploration(explorationId: string): Promise<Exploration
   }
 
   try {
-    const db = await openDB();
-    const exp = await new Promise<Exploration | null>((resolve, reject) => {
+    return await withOpenedDB((db) => new Promise<Exploration | null>((resolve, reject) => {
       const tx = db.transaction(STORE_EXPLORATIONS, 'readonly');
       const req = tx.objectStore(STORE_EXPLORATIONS).get(explorationId);
       req.onsuccess = () => resolve((req.result as Exploration | undefined) ?? null);
       req.onerror = () => reject(req.error);
-    });
-    db.close();
-    return exp;
+      tx.onabort = () => reject(tx.error ?? new Error('读取探索记录事务被中止'));
+    }));
   } catch {
     return readFallback().explorations[explorationId] ?? null;
   }
@@ -161,22 +175,21 @@ export async function setUiValue(key: string, value: unknown): Promise<void> {
   if (!canUseIndexedDB()) {
     const data = readFallback();
     data.ui[key] = value;
-    writeFallback(data);
+    tryWriteFallback(data);
     return;
   }
   try {
-    const db = await openDB();
-    await new Promise<void>((resolve, reject) => {
+    await withOpenedDB((db) => new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_UI, 'readwrite');
       tx.objectStore(STORE_UI).put({ key, value });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
-    });
-    db.close();
+      tx.onabort = () => reject(tx.error ?? new Error('写入 UI 状态事务被中止'));
+    }));
   } catch {
     const data = readFallback();
     data.ui[key] = value;
-    writeFallback(data);
+    tryWriteFallback(data);
   }
 }
 
@@ -186,8 +199,7 @@ export async function getUiValue<T>(key: string, defaultValue: T): Promise<T> {
     return (val as T | undefined) ?? defaultValue;
   }
   try {
-    const db = await openDB();
-    const res = await new Promise<T>((resolve, reject) => {
+    return await withOpenedDB((db) => new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE_UI, 'readonly');
       const req = tx.objectStore(STORE_UI).get(key);
       req.onsuccess = () => {
@@ -195,9 +207,8 @@ export async function getUiValue<T>(key: string, defaultValue: T): Promise<T> {
         resolve(record ? record.value : defaultValue);
       };
       req.onerror = () => reject(req.error);
-    });
-    db.close();
-    return res;
+      tx.onabort = () => reject(tx.error ?? new Error('读取 UI 状态事务被中止'));
+    }));
   } catch {
     const val = readFallback().ui[key];
     return (val as T | undefined) ?? defaultValue;
@@ -218,15 +229,14 @@ export async function deleteExplorationAndStar(explorationId: string): Promise<v
   }
 
   try {
-    const db = await openDB();
-    await new Promise<void>((resolve, reject) => {
+    await withOpenedDB((db) => new Promise<void>((resolve, reject) => {
       const tx = db.transaction([STORE_EXPLORATIONS, STORE_STARS], 'readwrite');
       tx.objectStore(STORE_EXPLORATIONS).delete(explorationId);
       tx.objectStore(STORE_STARS).delete(starId);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
-    });
-    db.close();
+      tx.onabort = () => reject(tx.error ?? new Error('删除探索记录事务被中止'));
+    }));
   } catch {
     const data = readFallback();
     delete data.explorations[explorationId];
@@ -257,16 +267,15 @@ export async function clearAllStorage(): Promise<void> {
   }
   if (!canUseIndexedDB()) return;
   try {
-    const db = await openDB();
-    await new Promise<void>((resolve, reject) => {
+    await withOpenedDB((db) => new Promise<void>((resolve, reject) => {
       const tx = db.transaction([STORE_EXPLORATIONS, STORE_STARS, STORE_UI], 'readwrite');
       tx.objectStore(STORE_EXPLORATIONS).clear();
       tx.objectStore(STORE_STARS).clear();
       tx.objectStore(STORE_UI).clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
-    });
-    db.close();
+      tx.onabort = () => reject(tx.error ?? new Error('清空本地存储事务被中止'));
+    }));
   } catch {
     // ignore
   }
