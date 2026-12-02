@@ -6,7 +6,7 @@
 
 ## 第一步｜本地先行做一次发布前门禁自检（随时可执行，约 1 分钟）
 
-在交稿或部署前，随时在本地执行这条一体化校验命令（覆盖 31 项单测 + TypeScript/Vite 构建 + 产物零密钥/分包体积/图标检查）：
+在交稿或部署前，随时在本地执行这条一体化校验命令（覆盖前端单测、TypeScript/Vite 构建及产物零密钥、分包体积和图标检查）：
 
 ```bash
 cd frontend
@@ -18,6 +18,8 @@ npm run check:release
 ---
 
 ## 第二步｜向成员 A 获取公网后端域名（12/02–12/03）
+
+12 月 2 日已完成 [本地候选版验收](qa-and-demo-kit.md#6-2026-12-02-本地候选版验收)。团队先以本地候选版为交接基线，HTTPS 环境待选定后再验收。
 
 与成员 A 对齐并拿到以下信息（见 [deploy-frontend-guide.md](deploy-frontend-guide.md)）：
 1. **后端独立 HTTPS 域名**（不带末尾 `/`，例如 `https://api-zhimai.example.com`）。

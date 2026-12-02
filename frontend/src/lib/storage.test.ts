@@ -142,6 +142,39 @@ describe('storage fallback & idempotent star persistence', () => {
     expect(await getUiValue('discoverScrollY', 0)).toBe(0);
   });
 
+  it('reports an aborted IndexedDB save without writing an inaccessible fallback star', async () => {
+    const previous = makeCompletedExploration('exp_existing');
+    await saveExplorationAndStar(previous);
+    const fallbackWrite = vi.spyOn(localStorage, 'setItem');
+    const close = vi.fn();
+    const error = new DOMException('Storage quota exceeded', 'QuotaExceededError');
+    const tx = { error, onabort: () => {}, objectStore: () => ({ get: () => ({}) }) };
+    const db = {
+      close,
+      transaction() {
+        queueMicrotask(() => tx.onabort());
+        return tx;
+      },
+    };
+    vi.stubGlobal('indexedDB', {
+      open() {
+        const request = { result: db, onsuccess: () => {} };
+        queueMicrotask(() => request.onsuccess());
+        return request;
+      },
+    });
+
+    try {
+      await expect(saveExplorationAndStar(makeCompletedExploration('exp_new'))).rejects.toBe(error);
+      expect(fallbackWrite).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      vi.stubGlobal('indexedDB', undefined);
+    }
+    expect((await listStars()).map((star) => star.explorationId)).toEqual([previous.id]);
+    expect(await getExploration(previous.id)).toEqual(previous);
+  });
+
   it('deletes only the targeted star and exploration while keeping others intact', async () => {
     await saveExplorationAndStar(makeCompletedExploration('exp_keep'));
     await saveExplorationAndStar(makeCompletedExploration('exp_remove'));

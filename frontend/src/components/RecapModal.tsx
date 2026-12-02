@@ -283,7 +283,7 @@ export function RecapModal({
                   </div>
                 )}
 
-                {saveError && <div className="search-error">{saveError}</div>}
+                {saveError && <div className="search-error" role="alert">{saveError}</div>}
               </div>
             )}
 

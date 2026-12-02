@@ -78,8 +78,9 @@ export async function saveExplorationAndStar(
   exploration: Exploration,
 ): Promise<{ star: Star; isUpdate: boolean }> {
   const star = buildStarFromExploration(exploration);
+  const db = canUseIndexedDB() ? await openDB().catch(() => null) : null;
 
-  if (!canUseIndexedDB()) {
+  if (!db) {
     const data = readFallback();
     const isUpdate = Boolean(data.stars[star.id]);
     data.explorations[exploration.id] = exploration;
@@ -90,7 +91,6 @@ export async function saveExplorationAndStar(
   }
 
   try {
-    const db = await openDB();
     const isUpdate = await new Promise<boolean>((resolve, reject) => {
       const tx = db.transaction([STORE_EXPLORATIONS, STORE_STARS, STORE_UI], 'readwrite');
       const starStore = tx.objectStore(STORE_STARS);
@@ -108,17 +108,10 @@ export async function saveExplorationAndStar(
       tx.onerror = () => reject(tx.error ?? new Error('本地保存事务失败'));
       tx.onabort = () => reject(tx.error ?? new Error('本地保存事务被中止'));
     });
+    return { star, isUpdate };
+  } finally {
+    // A failed write must reach the UI. Reads still use the opened database.
     db.close();
-    return { star, isUpdate };
-  } catch {
-    // Graceful fallback to localStorage if IndexedDB fails (e.g. strict private mode)
-    const data = readFallback();
-    const isUpdate = Boolean(data.stars[star.id]);
-    data.explorations[exploration.id] = exploration;
-    data.stars[star.id] = star;
-    data.ui.lastExplorationId = exploration.id;
-    writeFallback(data);
-    return { star, isUpdate };
   }
 }
 
