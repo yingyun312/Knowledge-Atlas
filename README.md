@@ -86,7 +86,7 @@ uvicorn app.main:app --reload
 
 `POST /api/explorations/recap` 从已访问节点及这些节点之间的边整理总结和引用。候选内容较多时，可用模型按原题挑选已有片段，模型不可用时由后端选择。保存后的探索和星星存放在当前浏览器。
 
-部署时设置 `APP_ENV=production`，关闭调试搜索并启用 API 限流。若前后端使用不同域名，后端按实际前端源配置 `CORS_ALLOW_ORIGINS`。变量和验收步骤见[部署指南](docs/deploy-frontend-guide.md)。本机 Python 安装依赖时若遇到证书路径缺失，可检查系统证书配置。本次在 macOS 上使用 `PIP_CERT=/etc/ssl/cert.pem pip install -r requirements.txt` 安装。
+后端可从 `backend/Dockerfile` 构建生产容器，或用 Python 直接启动。生产模式关闭调试搜索并启用 API 限流。若前后端使用不同域名，后端按实际前端源配置 `CORS_ALLOW_ORIGINS`。启动、变量和验收步骤见[部署指南](docs/deploy-frontend-guide.md)。本机 Python 安装依赖时若遇到证书路径缺失，可检查系统证书配置。本次在 macOS 上使用 `PIP_CERT=/etc/ssl/cert.pem pip install -r requirements.txt` 安装。
 
 首日状态与待确认事项见 [开发首日记录](docs/day-01-backend-notes.md)。
 

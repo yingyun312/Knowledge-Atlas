@@ -47,6 +47,19 @@ Pages 自带 SPA 路由回退，静态文件继续按实际路径提供。[Cloud
 | `API_RATE_LIMIT_REQUESTS` | 单个客户端 IP 每个窗口的请求上限，默认 `30` |
 | `API_RATE_LIMIT_WINDOW_SECONDS` | 窗口秒数，默认 `60` |
 
+#### 后端容器与私有候选环境
+
+从仓库根目录构建。托管服务的 Docker 构建目录设为 `backend`，健康检查路径设为 `/api/health`。容器默认为生产模式，监听平台指定的 `PORT`，缺省为 `8000`。
+
+```bash
+docker build -t knowledge-atlas-api ./backend
+docker run --rm -p 127.0.0.1:8000:8000 --env-file backend/.env \
+  -e APP_ENV=production -e PORT=8000 \
+  -e CORS_ALLOW_ORIGINS=http://127.0.0.1:5173 knowledge-atlas-api
+```
+
+托管环境中的知乎与可选模型凭证使用平台的服务端变量配置。部署到已有私有预览环境时，使用平台分配的 HTTPS 地址，分别检查健康接口、前端源的 CORS 预检和一次真实检索，再传给前端配置。直接运行 Python 时，从 `backend` 启动 `uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}"`，并在运行环境设置 `APP_ENV=production`。
+
 限流覆盖发现、开始、扩展和总结，`GET /api/health` 与跨域预检不计入额度。计数在单个后端工作进程内生效，多个进程或实例部署时需由网关统一计数。经过代理时，请把实际可信代理地址交给服务器处理，以便后端正确识别客户端 IP。
 
 ### 方式 C：自有服务器 + Nginx 同源部署（免 CORS、推荐用于最终稳定演示）
