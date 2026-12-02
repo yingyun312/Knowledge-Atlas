@@ -132,7 +132,7 @@
 ## 3. 已冻结契约决策（2026-11-25 最终确认）
 
 1. **`NO_NEW_KNOWLEDGE` 表达方式**：采用正常业务响应 `ok: true` + `data.status = "no_new_knowledge"`，并可携带 `weakSuggestions` 与 `message`。
-2. **`expand` 统一入口**：横向（`lateral`）、纵向（`vertical`）、盲区（`blindspot`）共用 `POST /api/explorations/expand`（可选附带 `focusHint`）。
+2. **`expand` 统一入口**：横向（`lateral`）、纵向（`vertical`）、盲区（`blindspot`）共用 `POST /api/explorations/expand`。三种方向都可传入 `focusHint`，检索查询取其前 60 字符，生成继续遵循所选方向。
 3. **初始图谱资料回退模式**：`start` 响应通过 `meta.generation?: 'ai' | 'sources'` 显式标注；`'sources'` 回退分支的边 `novelty` 置空，不计入点星增量条件。
 4. **来源覆盖**：`Source.access` 支持 `'summary' | 'full' | 'metadata'`，`author` 缺失时置 `null`。初始图谱当前使用搜索摘要，纯元信息资料可在发现页展示，无法单独生成初始图谱。初始图谱响应类型保留 `'metadata'` 供后续能力使用。
 5. **F1 请求体长度上限**：`existingNodes` / `visitedNodes` 最多 **25 条**，单条 `summary` 最多 **200 个字符**，`existingSourceIds` 最多 **300 条**（前端优先保留 `rootId`、`targetNodeId` 及最近路径节点，两端已严格同步）。

@@ -96,6 +96,24 @@ def test_expand_returns_only_the_new_connected_nodes_and_their_sources(monkeypat
     assert source["access"] == "summary"
 
 
+@pytest.mark.parametrize("direction", ["lateral", "vertical"])
+def test_custom_focus_guides_zhihu_retrieval(monkeypatch, request_body, direction):
+    focus = "低客流线路的维护成本"
+    request_body.update(direction=direction, focusHint=focus)
+
+    def handler(request):
+        if request.method == "GET":
+            assert request.url.params["Query"] == f"运营维护成本 {focus}"
+            return search_response([SOURCE_ITEM])
+        return model_response([BRANCH])
+
+    with upstream_client(handler, monkeypatch) as client:
+        response = client.post(EXPAND, json=request_body)
+
+    assert response.status_code == 200
+    assert response.json()["data"]["status"] == "expanded"
+
+
 def test_blindspot_expansion_uses_the_hint_and_keeps_grounded_conditions(monkeypatch, request_body):
     focus = "低客流线路如何比较单位成本？"
     request_body.update(direction="blindspot", focusHint=focus)

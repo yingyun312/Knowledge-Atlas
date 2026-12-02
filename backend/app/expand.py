@@ -87,7 +87,7 @@ def expansion_query(body: ExpandRequest) -> str:
     title = body.target.title
     if body.targetNodeId == body.rootId:
         title = body.rootTopic
-    extra = body.focusHint if body.direction == "blindspot" and body.focusHint else SEARCH_TERMS[body.direction]
+    extra = body.focusHint or SEARCH_TERMS[body.direction]
     return f"{title[:130]} {extra[:60]}"
 
 
