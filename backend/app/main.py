@@ -109,13 +109,14 @@ async def discover(request: Request, category: str | None = None, limit: int = Q
                 request.app.state.hot_verified = False
                 return error(exc.code, exc.message, exc.status, exc.retryable)
             request.app.state.hot_verified = True
+            sources = [source for source in sources if source.get("snippet")]
             if not sources:
                 return error("EMPTY_RESULT", "知乎热榜暂无可展示的来源。", 404)
             retrieved_at = datetime.now(timezone.utc).isoformat()
             request.app.state.hot_cache = {"secret_tag": secret_tag, "sources": sources, "retrieved_at": retrieved_at, "at": time.monotonic()}
             mode = "live"
     cards = [{"id": "card_" + source["id"], "topic": source["title"],
-              "summary": source.get("snippet", "该热点暂未提供摘要，可打开原文了解。"),
+              "summary": source["snippet"],
               "category": "知乎热榜", "sourceIds": [source["id"]], "sources": [source]}
              for source in sources[:limit]]
     data = {"mode": mode, "cards": cards, "retrievedAt": retrieved_at}

@@ -1,6 +1,7 @@
 """知乎官方搜索适配器；上游结果只作为摘要，不推断全文或证据强度。"""
 import asyncio
 import hashlib
+import re
 import time
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -9,6 +10,23 @@ import httpx
 
 SEARCH_URL = "https://developer.zhihu.com/api/v1/content/zhihu_search"
 HOT_URL = "https://developer.zhihu.com/api/v1/content/hot_list"
+MAX_SNIPPET_LENGTH = 200
+MEDIA_PLACEHOLDER = re.compile(r"[\[【]\s*(?:图片|视频|音频|动图|image|video|audio)\s*[\]】]", re.IGNORECASE)
+BARE_URL = re.compile(r"(?:https?://|www\.)[^\s<>\u3000-\u303f\u3400-\u9fff\uff00-\uffef]+", re.IGNORECASE)
+PROMOTION_SENTENCE = re.compile(r"更多(?:资讯|信息|内容|新闻)[，,：:\s]*(?:请|可)?(?:下载|关注)[^。！？!?\n]*(?:[。！？!?]|$)")
+
+
+def clean_snippet(value: object) -> str:
+    """规范所有搜索与热榜来源的公开摘要，再交给卡片和图谱使用。"""
+    if not isinstance(value, str):
+        return ""
+    text = MEDIA_PLACEHOLDER.sub(" ", value)
+    text = PROMOTION_SENTENCE.sub(" ", text)
+    text = BARE_URL.sub(" ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) > MAX_SNIPPET_LENGTH:
+        text = text[:MAX_SNIPPET_LENGTH - 1].rstrip() + "…"
+    return text
 
 
 class SearchError(Exception):
@@ -53,8 +71,7 @@ def normalize_items(items: list) -> list[dict]:
         # URL 在知乎同一内容的跟踪参数变化时保持稳定；类型+ID 优先。
         identity = f"{content_key[0]}:{content_key[1]}" if content_key else canonical
         author = item.get("AuthorName")
-        snippet = item.get("ContentText")
-        snippet = snippet.strip() if isinstance(snippet, str) else ""
+        snippet = clean_snippet(item.get("ContentText"))
         source = {
             "id": "src_" + hashlib.sha256(identity.encode()).hexdigest()[:24],
             "url": url,

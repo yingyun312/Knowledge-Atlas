@@ -60,12 +60,15 @@ def model_json(source_number=1, branch_title="运营维护成本"):
 
 
 def test_initial_graph_maps_short_references_to_real_sources(monkeypatch):
+    long_text = "[图片] " + "客流密度影响运营维护成本。" * 100 + " https://example.com/video"
     def handler(request):
         if request.method == "GET":
-            return search_response([SOURCE_ITEM])
+            return search_response([{**SOURCE_ITEM, "ContentText": long_text}])
         body = json.loads(request.content)
         supplied = json.loads(body["messages"][0]["content"].split("待处理数据：\n", 1)[1])
         assert supplied["sources"][0]["number"] == 1
+        assert len(supplied["sources"][0]["snippet"]) == 200
+        assert "[图片]" not in supplied["sources"][0]["snippet"]
         return model_response(model_json())
 
     with upstream_client(handler, monkeypatch) as client:
@@ -77,6 +80,8 @@ def test_initial_graph_maps_short_references_to_real_sources(monkeypatch):
     result = data["graph"]
     root, branch = result["nodes"]
     source = result["sources"][0]
+    assert len(source["snippet"]) == 200
+    assert source["access"] == data["meta"]["sourceCoverage"] == "summary"
     assert root["id"] != branch["id"]
     assert root["sourceIds"] == branch["sourceIds"] == [source["id"]]
     assert result["edges"][0]["sourceIds"] == [source["id"]]

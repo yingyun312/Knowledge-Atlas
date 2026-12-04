@@ -13,6 +13,7 @@ export interface Source {
   author: string | null; // 缺失时置 null，前端规范展示“作者信息未提供”
   kind: SourceKind;
   access: SourceAccess;
+  /** Cleaned excerpt, at most 200 Unicode code points for current backend responses. */
   snippet?: string;
   retrievedAt: string; // ISO-8601
   available?: boolean; // 可选：链接失效检测标记，默认视为 true

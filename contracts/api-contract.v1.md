@@ -134,7 +134,7 @@
 1. **`NO_NEW_KNOWLEDGE` 表达方式**：采用正常业务响应 `ok: true` + `data.status = "no_new_knowledge"`，并可携带 `weakSuggestions` 与 `message`。
 2. **`expand` 统一入口**：横向（`lateral`）、纵向（`vertical`）、盲区（`blindspot`）共用 `POST /api/explorations/expand`。三种方向都可传入 `focusHint`，检索查询取其前 60 字符，生成继续遵循所选方向。
 3. **初始图谱资料回退模式**：`start` 响应通过 `meta.generation?: 'ai' | 'sources'` 显式标注；`'sources'` 回退分支的边 `novelty` 置空，不计入点星增量条件。
-4. **来源覆盖**：`Source.access` 支持 `'summary' | 'full' | 'metadata'`，`author` 缺失时置 `null`。初始图谱当前使用搜索摘要，纯元信息资料可在发现页展示，无法单独生成初始图谱。初始图谱响应类型保留 `'metadata'` 供后续能力使用。
+4. **来源覆盖**：`Source.access` 支持 `'summary' | 'full' | 'metadata'`，`author` 缺失时置 `null`。当前来源摘要先移除媒体占位、裸 URL 及「更多资讯请下载…」引流句，再限长到 200 个 Unicode 码点，截断的省略号计入上限。清洗后为空的搜索来源标为 `metadata` 且省略 `snippet`，发现页过滤此类来源，全部被过滤时返回 `404 EMPTY_RESULT`。图谱仅使用有效摘要，当前覆盖标为 `summary`。界面的摘要说明保持与返回资料一致，全文通过知乎原文链接查看。
 5. **F1 请求体长度上限**：`existingNodes` / `visitedNodes` 最多 **25 条**，单条 `summary` 最多 **200 个字符**，`existingSourceIds` 最多 **300 条**（前端优先保留 `rootId`、`targetNodeId` 及最近路径节点，两端已严格同步）。
 6. **F2 跨分支节点复用与稳定 ID**：后端通过 `reuseNodeId` 与 `Node.id` 稳定标识复用已有概念；前端保留原节点画布坐标不重绘，同时去重合并新增的 `sourceIds`、`domains`、`conditions` 与 `blindSpot`。
 7. **F3 前后端超时与重试配对**：后端单次上游搜索超时 `9s` + 模型调用超时 `12s`；前端 `fetch` 超时定为 `health 8s / discover 15s / start 32s / expand 35s / recap 25s`（保留约 10s 级联与网络冗余）。

@@ -13,6 +13,7 @@ export interface Source {
   author: string | null;
   kind: SourceKind;
   access: SourceAccess;
+  /** Cleaned excerpt, at most 200 Unicode code points for current backend responses. */
   snippet?: string;
   retrievedAt: string;
   available?: boolean;
