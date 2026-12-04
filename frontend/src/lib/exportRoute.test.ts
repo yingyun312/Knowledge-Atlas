@@ -26,7 +26,7 @@ describe('buildRouteCardMarkdown', () => {
             summary: '配套流程重构滞后会导致整体生产率延迟显现。',
             domains: ['经济学'],
             sourceIds: ['s2'],
-            state: 'supported',
+            state: 'limited',
             conditions: ['代码评审自动化未跟上生成速度'],
             blindSpot: '缺少中大型团队长期跟踪数据。',
           },
@@ -121,5 +121,8 @@ describe('buildRouteCardMarkdown', () => {
     expect(md).toContain('编码速度不等同于项目交付效率。');
     expect(md).not.toContain('绝不应出现在路线卡中的未访问分支');
     expect(md).not.toContain('未访问分支专属来源');
+    expect(md).toContain('索洛生产率悖论（经济学）');
+    expect(md).toContain('基于搜索摘要，未核读全文');
+    expect(md).not.toContain('依据有限');
   });
 });

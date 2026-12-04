@@ -9,11 +9,12 @@ import {
 } from '@xyflow/react';
 import { Anchor, CheckCircle2 } from 'lucide-react';
 import type { KnowledgeEdge, KnowledgeNode } from '../types/atlas';
-import { EVIDENCE_STATE_META, NODE_TYPE_LABELS, RELATION_LABELS } from '../lib/labels';
+import { NODE_TYPE_LABELS, RELATION_LABELS, type getEvidenceBadge } from '../lib/labels';
 import { sanitizeDisplayText } from '../lib/textUtils';
 
 export interface AtlasNodeData extends Record<string, unknown> {
   node: KnowledgeNode;
+  evidenceBadge: ReturnType<typeof getEvidenceBadge>;
   isRoot: boolean;
   isVisited: boolean;
   isSelected: boolean;
@@ -21,8 +22,7 @@ export interface AtlasNodeData extends Record<string, unknown> {
 }
 
 export function KnowledgeNodeCard({ data }: NodeProps) {
-  const { node, isRoot, isVisited, isSelected, collapsedChildCount } = data as AtlasNodeData;
-  const st = EVIDENCE_STATE_META[node.state];
+  const { node, evidenceBadge, isRoot, isVisited, isSelected, collapsedChildCount } = data as AtlasNodeData;
   const cleanTitle = sanitizeDisplayText(node.title);
 
   const classes = [
@@ -49,9 +49,11 @@ export function KnowledgeNodeCard({ data }: NodeProps) {
           )}
           {isVisited && <CheckCircle2 size={11} color="#0F766E" aria-label="已访问" />}
         </span>
-        <span className={`badge ${st.badgeClass}`}>
-          {st.symbol} {st.label}
-        </span>
+        {evidenceBadge && (
+          <span className={`badge ${evidenceBadge.badgeClass}`}>
+            {evidenceBadge.symbol} {evidenceBadge.label}
+          </span>
+        )}
       </div>
 
       <div className="rf-node-title" title={cleanTitle}>

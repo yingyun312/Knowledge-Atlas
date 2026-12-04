@@ -16,6 +16,15 @@ export const EVIDENCE_STATE_META: Record<
   hypothesis: { label: '待验证联系', symbol: '?', badgeClass: 'badge-hypothesis' },
 };
 
+export function getEvidenceBadge(
+  item: { state: EvidenceState; sourceIds: readonly string[] },
+  contentSourceIds: ReadonlySet<string>,
+) {
+  // Summary coverage is shown on the source itself, rather than as a warning on every node.
+  if (item.state === 'limited' && item.sourceIds.some((id) => contentSourceIds.has(id))) return null;
+  return EVIDENCE_STATE_META[item.state];
+}
+
 export const RELATION_LABELS: Record<RelationType, string> = {
   related: '相关',
   prerequisite: '前置知识',

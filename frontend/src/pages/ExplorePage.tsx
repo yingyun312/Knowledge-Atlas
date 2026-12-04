@@ -6,6 +6,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useStore,
   type Edge,
   type Node,
   type NodeChange,
@@ -43,7 +44,8 @@ import {
   getHiddenSubtreeIds,
   mergeExpandPatch,
 } from '../lib/graphEngine';
-import { EVIDENCE_STATE_META, NODE_TYPE_LABELS, RELATION_LABELS } from '../lib/labels';
+import { getEvidenceBadge, NODE_TYPE_LABELS, RELATION_LABELS } from '../lib/labels';
+import { getOpeningViewport, MIN_GRAPH_ZOOM } from '../lib/graphViewport';
 import { sanitizeDisplayText } from '../lib/textUtils';
 import { buildRouteCardMarkdown, downloadMarkdownFile } from '../lib/exportRoute';
 import {
@@ -58,6 +60,36 @@ import { NewTopicModal } from '../components/NewTopicModal';
 
 const nodeTypes = { atlasNode: KnowledgeNodeCard };
 const edgeTypes = { connectionEdge: ConnectionEdge };
+
+function FrameOpeningGraph({ rootId }: { rootId: string }) {
+  const width = useStore((state) => state.width);
+  const height = useStore((state) => state.height);
+  // Positions are controlled here. Read React Flow's measurements without storing them on explorations.
+  const nodesMeasured = useStore(({ nodeLookup }) => nodeLookup.size > 0 &&
+    Array.from(nodeLookup.values()).every(({ measured }) => Boolean(measured.width && measured.height)),
+  );
+  const { viewportInitialized, getNodes, getEdges, getNodesBounds, setViewport } = useReactFlow();
+  const framed = useRef(false);
+
+  useLayoutEffect(() => {
+    if (framed.current || !viewportInitialized || !nodesMeasured || !width || !height) return;
+
+    const nodes = getNodes();
+    const root = nodes.find((node) => node.id === rootId) ?? nodes[0];
+    if (!root) return;
+    const firstLayerIds = new Set(
+      getEdges().filter((edge) => edge.source === root.id).map((edge) => edge.target),
+    );
+    const firstLayer = nodes.filter((node) => node.id === root.id || firstLayerIds.has(node.id));
+
+    framed.current = true;
+    void setViewport(getOpeningViewport(
+      getNodesBounds(nodes), getNodesBounds(firstLayer), getNodesBounds([root]), width, height,
+    ));
+  }, [getEdges, getNodes, getNodesBounds, height, nodesMeasured, rootId, setViewport, viewportInitialized, width]);
+
+  return null;
+}
 
 interface ExplorePageProps {
   exploration: Exploration | null;
@@ -98,7 +130,7 @@ function WorkbenchInner({
   const [lastRetry, setLastRetry] = useState<(() => void) | null>(null);
   const [listMode, setListMode] = useState(false);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
-  const [mobileDetailCollapsed, setMobileDetailCollapsed] = useState(false);
+  const [mobileDetailCollapsed, setMobileDetailCollapsed] = useState(true);
   const [recapOpen, setRecapOpen] = useState(false);
   const [newTopicOpen, setNewTopicOpen] = useState(false);
   const [customFocus, setCustomFocus] = useState('');
@@ -108,6 +140,7 @@ function WorkbenchInner({
 
   useLayoutEffect(() => {
     mounted.current = true;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     return () => { mounted.current = false; };
   }, []);
 
@@ -283,6 +316,12 @@ function WorkbenchInner({
     return getHiddenSubtreeIds(exploration.graph, collapsedNodeIds);
   }, [exploration, collapsedNodeIds]);
 
+  const graphSources = exploration?.graph.sources;
+  const contentSourceIds = useMemo(
+    () => new Set(graphSources?.filter((source) => source.access !== 'metadata').map((source) => source.id)),
+    [graphSources],
+  );
+
   const rfNodes: Node<AtlasNodeData>[] = useMemo(() => {
     if (!exploration) return [];
     return exploration.graph.nodes
@@ -293,6 +332,7 @@ function WorkbenchInner({
         position: exploration.nodePositions[n.id] ?? { x: 40, y: 120 },
         data: {
           node: n,
+          evidenceBadge: getEvidenceBadge(n, contentSourceIds),
           isRoot: n.id === exploration.graph.rootId,
           isVisited: exploration.visitedNodeIds.includes(n.id),
           isSelected: activeSelection?.kind === 'node' && activeSelection.id === n.id,
@@ -301,7 +341,7 @@ function WorkbenchInner({
             : 0,
         },
       }));
-  }, [exploration, activeSelection, hiddenNodeIds, collapsedNodeIds]);
+  }, [exploration, activeSelection, hiddenNodeIds, collapsedNodeIds, contentSourceIds]);
 
   const rfEdges: Edge<AtlasEdgeData>[] = useMemo(() => {
     if (!exploration) return [];
@@ -414,6 +454,8 @@ function WorkbenchInner({
     activeSelection?.kind === 'edge'
       ? exploration.graph.edges.find((e) => e.id === activeSelection.id) ?? null
       : null;
+  const selectedItem = selectedEdge ?? selectedNode;
+  const selectedEvidenceBadge = selectedItem && getEvidenceBadge(selectedItem, contentSourceIds);
 
   const nonRootVisitedNodes = exploration.graph.nodes.filter(
     (n) => n.id !== exploration.graph.rootId && exploration.visitedNodeIds.includes(n.id),
@@ -628,11 +670,10 @@ function WorkbenchInner({
               onNodesChange={handleNodesChange}
               onNodeClick={(_, node) => handleSelectNode(node.id)}
               onEdgeClick={(_, edge) => handleSelectEdge(edge.id)}
-              fitView
-              fitViewOptions={{ padding: 0.2 }}
-              minZoom={0.4}
+              minZoom={MIN_GRAPH_ZOOM}
               maxZoom={1.6}
             >
+              <FrameOpeningGraph rootId={exploration.graph.rootId} />
               <Background gap={20} size={1} color="#DCD8CE" />
               <Controls showInteractive={false} />
               <MiniMap
@@ -654,10 +695,11 @@ function WorkbenchInner({
                   <span className="badge badge-domain">
                     Connection：{RELATION_LABELS[selectedEdge.relation]}
                   </span>
-                  <span className={`badge ${EVIDENCE_STATE_META[selectedEdge.state].badgeClass}`}>
-                    {EVIDENCE_STATE_META[selectedEdge.state].symbol}{' '}
-                    {EVIDENCE_STATE_META[selectedEdge.state].label}
-                  </span>
+                  {selectedEvidenceBadge && (
+                    <span className={`badge ${selectedEvidenceBadge.badgeClass}`}>
+                      {selectedEvidenceBadge.symbol} {selectedEvidenceBadge.label}
+                    </span>
+                  )}
                 </div>
                 <h3 style={{ margin: '0 0 6px', fontSize: 16 }}>
                   {sanitizeDisplayText(
@@ -720,10 +762,11 @@ function WorkbenchInner({
                       ? '根问题'
                       : NODE_TYPE_LABELS[selectedNode.type]}
                   </span>
-                  <span className={`badge ${EVIDENCE_STATE_META[selectedNode.state].badgeClass}`}>
-                    {EVIDENCE_STATE_META[selectedNode.state].symbol}{' '}
-                    {EVIDENCE_STATE_META[selectedNode.state].label}
-                  </span>
+                  {selectedEvidenceBadge && (
+                    <span className={`badge ${selectedEvidenceBadge.badgeClass}`}>
+                      {selectedEvidenceBadge.symbol} {selectedEvidenceBadge.label}
+                    </span>
+                  )}
                   {selectedNode.domains.map((d) => (
                     <span key={d} className="badge badge-domain">
                       {d}

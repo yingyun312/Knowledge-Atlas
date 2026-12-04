@@ -1,5 +1,5 @@
 import type { Exploration } from '../types/atlas';
-import { EVIDENCE_STATE_META, NODE_TYPE_LABELS, RELATION_LABELS, SOURCE_ACCESS_LABELS } from './labels';
+import { getEvidenceBadge, NODE_TYPE_LABELS, RELATION_LABELS, SOURCE_ACCESS_LABELS } from './labels';
 import { getSafeExternalUrl, sanitizeDisplayText } from './textUtils';
 
 /**
@@ -20,6 +20,7 @@ export function buildRouteCardMarkdown(exploration: Exploration): string {
   visitedNodes.forEach((n) => n.sourceIds.forEach((id) => referencedSourceIds.add(id)));
   visitedEdges.forEach((e) => e.sourceIds.forEach((id) => referencedSourceIds.add(id)));
   const usedSources = sources.filter((s) => referencedSourceIds.has(s.id));
+  const contentSourceIds = new Set(usedSources.filter((s) => s.access !== 'metadata').map((s) => s.id));
 
   const lines: string[] = [
     `# 知脉探索路线卡：${rootTitle}`,
@@ -54,11 +55,10 @@ export function buildRouteCardMarkdown(exploration: Exploration): string {
   lines.push('## 二、已访问知识节点');
   visitedNodes.forEach((node, idx) => {
     const label = node.id === rootId ? '根问题' : NODE_TYPE_LABELS[node.type];
-    const stateLabel = EVIDENCE_STATE_META[node.state].label;
-    const domainTag = node.domains.length > 0 ? ` · ${node.domains.join(' / ')}` : '';
+    const tags = [getEvidenceBadge(node, contentSourceIds)?.label, node.domains.join(' / ')].filter(Boolean);
     lines.push(
       '',
-      `### ${idx + 1}. [${label}] ${sanitizeDisplayText(node.title)}（${stateLabel}${domainTag}）`,
+      `### ${idx + 1}. [${label}] ${sanitizeDisplayText(node.title)}${tags.length ? `（${tags.join(' · ')}）` : ''}`,
       sanitizeDisplayText(node.summary),
     );
     if (node.conditions && node.conditions.length > 0) {
