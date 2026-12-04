@@ -60,6 +60,7 @@ import { NewTopicModal } from '../components/NewTopicModal';
 
 const nodeTypes = { atlasNode: KnowledgeNodeCard };
 const edgeTypes = { connectionEdge: ConnectionEdge };
+type NodeDimensions = NonNullable<Node<AtlasNodeData>['measured']>;
 
 function FrameOpeningGraph({ rootId }: { rootId: string }) {
   const width = useStore((state) => state.width);
@@ -129,6 +130,7 @@ function WorkbenchInner({
   );
   const [lastRetry, setLastRetry] = useState<(() => void) | null>(null);
   const [listMode, setListMode] = useState(false);
+  const [nodeMeasurements, setNodeMeasurements] = useState<Record<string, NodeDimensions>>({});
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
   const [mobileDetailCollapsed, setMobileDetailCollapsed] = useState(true);
   const [recapOpen, setRecapOpen] = useState(false);
@@ -330,6 +332,7 @@ function WorkbenchInner({
         id: n.id,
         type: 'atlasNode',
         position: exploration.nodePositions[n.id] ?? { x: 40, y: 120 },
+        measured: nodeMeasurements[n.id],
         data: {
           node: n,
           evidenceBadge: getEvidenceBadge(n, contentSourceIds),
@@ -341,7 +344,7 @@ function WorkbenchInner({
             : 0,
         },
       }));
-  }, [exploration, activeSelection, hiddenNodeIds, collapsedNodeIds, contentSourceIds]);
+  }, [exploration, activeSelection, hiddenNodeIds, collapsedNodeIds, contentSourceIds, nodeMeasurements]);
 
   const rfEdges: Edge<AtlasEdgeData>[] = useMemo(() => {
     if (!exploration) return [];
@@ -364,6 +367,22 @@ function WorkbenchInner({
     (changes: NodeChange<Node<AtlasNodeData>>[]) => {
       const current = getCurrentExploration();
       if (!current) return;
+
+      // MiniMap reads dimensions from the controlled nodes. Keep them local to this workbench.
+      const measurements = changes.flatMap((change) =>
+        change.type === 'dimensions' && change.dimensions
+          ? [[change.id, change.dimensions] as const]
+          : [],
+      );
+      if (measurements.length) {
+        setNodeMeasurements((previous) => {
+          const resized = measurements.some(([id, { width, height }]) =>
+            previous[id]?.width !== width || previous[id]?.height !== height,
+          );
+          return resized ? { ...previous, ...Object.fromEntries(measurements) } : previous;
+        });
+      }
+
       const moved = changes.flatMap((change) => {
         if (change.type !== 'position' || !change.position || !current.nodePositions[change.id]) {
           return [];
@@ -677,10 +696,16 @@ function WorkbenchInner({
               <Background gap={20} size={1} color="#DCD8CE" />
               <Controls showInteractive={false} />
               <MiniMap
+                className="wb-minimap"
+                ariaLabel="图谱全览"
                 pannable
                 zoomable
                 style={{ width: 132, height: 84 }}
-                nodeColor={(n) => (n.id === exploration.graph.rootId ? '#0F766E' : '#94A3B8')}
+                bgColor="#E5EFF8"
+                maskColor="rgba(37, 62, 89, 0.15)"
+                maskStrokeColor="#155E75"
+                maskStrokeWidth={1.5}
+                nodeColor={(n) => (n.id === exploration.graph.rootId ? '#0F766E' : '#527391')}
               />
             </ReactFlow>
           )}
