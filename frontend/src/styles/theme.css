@@ -63,6 +63,15 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   flex-direction: column;
 }
 
+.app-shell--workbench {
+  height: 100dvh;
+  min-height: 400px;
+}
+
+.app-shell--workbench > :not(.workbench) {
+  flex-shrink: 0;
+}
+
 /* Mode & QA strip (shown transparently in mock mode or toggled) */
 .mode-strip {
   background: #1F2937;
@@ -581,8 +590,11 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   flex: 1;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 94px);
-  min-height: 600px;
+  min-height: 0;
+}
+
+.workbench > :not(.wb-main) {
+  flex-shrink: 0;
 }
 
 .wb-topbar {
@@ -639,6 +651,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   flex: 1;
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr) 370px;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   position: relative;
 }
@@ -647,6 +660,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   background: var(--bg-subtle);
   border-right: 1px solid var(--border-default);
   padding: 14px;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -743,6 +757,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   background: var(--bg-surface);
   border-left: 1px solid var(--border-default);
   padding: 16px;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1102,7 +1117,6 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
   .wb-main {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
   }
 
   .wb-left {
@@ -1193,10 +1207,6 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
   .discover-draft-bar {
     padding: 12px;
-  }
-
-  .workbench {
-    height: calc(100dvh - 93px);
   }
 
   .wb-topbar {

@@ -301,7 +301,7 @@ export function App() {
         : 'Live · 检测中';
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${page === 'explore' && activeExploration ? ' app-shell--workbench' : ''}`}>
       {/* Transparent Data-Source & QA Strip (shown in mock mode or when toggled) */}
       {showModeStrip && (
         <div className="mode-strip">
