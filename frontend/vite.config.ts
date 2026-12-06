@@ -5,6 +5,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   return {
     plugins: [react()],
+    // Vercel forwards /api through its own origin, including projects with a legacy API base.
+    define: mode === 'vercel' ? { 'import.meta.env.VITE_API_BASE_URL': '""' } : undefined,
     build: {
       rollupOptions: {
         output: {

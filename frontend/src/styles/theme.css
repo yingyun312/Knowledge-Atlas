@@ -230,6 +230,16 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   background: #10B981;
 }
 
+.live-status-pill.retrying {
+  border-color: #FCD34D;
+  background: #FFFBEB;
+  color: #92400E;
+}
+
+.live-status-pill.retrying .live-dot {
+  background: #D97706;
+}
+
 .live-status-pill.offline {
   border-color: #FECACA;
   background: #FEF2F2;

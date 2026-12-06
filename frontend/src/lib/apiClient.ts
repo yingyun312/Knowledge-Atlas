@@ -49,23 +49,28 @@ async function fetchJson<T>(
   timeoutMs: number,
 ): Promise<ApiResponse<T>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, timeoutMs);
+  const { signal } = controller;
+  if (options.signal?.aborted) abort();
+  else options.signal?.addEventListener('abort', abort, { once: true });
 
   try {
+    const headers = new Headers(options.headers);
+    if (options.body != null && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
     const res = await fetch(`${ENV_API_BASE}${path}`, {
       ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options.headers ?? {}),
-      },
-      signal: controller.signal,
+      headers,
+      signal,
     });
 
     let json: Partial<ApiResponse<T>> | null = null;
     try {
       json = (await res.json()) as ApiResponse<T>;
     } catch (err) {
-      if (controller.signal.aborted) throw err;
+      if (signal.aborted) throw err;
     }
 
     if (res.status === 404 && (!json || json.ok !== false)) {
@@ -103,7 +108,7 @@ async function fetchJson<T>(
 
     return json as ApiResponse<T>;
   } catch (err) {
-    if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+    if (signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
       return {
         ok: false,
         error: {
@@ -123,18 +128,19 @@ async function fetchJson<T>(
     };
   } finally {
     clearTimeout(timer);
+    options.signal?.removeEventListener('abort', abort);
   }
 }
 
-export async function apiHealth(): Promise<ApiResponse<HealthData>> {
+export async function apiHealth(signal?: AbortSignal): Promise<ApiResponse<HealthData>> {
   if (currentMode === 'mock') return mockHealth();
-  return fetchJson<HealthData>('/api/health', { method: 'GET' }, 8000);
+  return fetchJson<HealthData>('/api/health', { method: 'GET', cache: 'no-store', signal }, 8000);
 }
 
-export async function apiDiscover(category?: string): Promise<ApiResponse<DiscoverResponseData>> {
+export async function apiDiscover(category?: string, signal?: AbortSignal): Promise<ApiResponse<DiscoverResponseData>> {
   if (currentMode === 'mock') return mockDiscover(currentFault);
   const query = category ? `?category=${encodeURIComponent(category)}` : '';
-  return fetchJson<DiscoverResponseData>(`/api/discover${query}`, { method: 'GET' }, 15000);
+  return fetchJson<DiscoverResponseData>(`/api/discover${query}`, { method: 'GET', signal }, 15000);
 }
 
 export async function apiStartExploration(

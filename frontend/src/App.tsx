@@ -34,6 +34,7 @@ import { ExplorePage } from './pages/ExplorePage';
 import { UniversePage } from './pages/UniversePage';
 
 type PageTab = 'discover' | 'explore' | 'universe';
+const HEALTH_RETRY_DELAYS_MS = [1500, 4000, 8000, 15000, 20000, 20000];
 
 export function App() {
   const [page, setPage] = useState<PageTab>('discover');
@@ -52,7 +53,9 @@ export function App() {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('debug') === '1';
   });
-  const [liveHealth, setLiveHealth] = useState<'checking' | 'ok' | 'offline'>('checking');
+  const [liveHealth, setLiveHealth] = useState<'checking' | 'retrying' | 'ok' | 'offline'>('checking');
+  const [healthCheckKey, setHealthCheckKey] = useState(0);
+  const refreshDiscoverOnRecovery = useRef(false);
 
   const starredExplorationIds = useMemo(
     () => new Set(stars.map((s) => s.explorationId)),
@@ -96,20 +99,41 @@ export function App() {
     })();
   }, []);
 
-  // Check backend health whenever running in Live mode
   useEffect(() => {
     if (mode !== 'live') return;
-    let cancelled = false;
+    const controller = new AbortController();
+    let retryTimer: number | undefined;
     setLiveHealth('checking');
-    void (async () => {
-      const res = await apiHealth();
-      if (cancelled) return;
-      setLiveHealth(res.ok && res.data.status === 'ok' ? 'ok' : 'offline');
-    })();
+
+    async function check(attempt: number) {
+      const res = await apiHealth(controller.signal);
+      if (controller.signal.aborted) return;
+
+      if (res.ok && res.data?.status === 'ok') {
+        setLiveHealth('ok');
+        if (refreshDiscoverOnRecovery.current) {
+          refreshDiscoverOnRecovery.current = false;
+          setDiscoverRefreshKey((key) => key + 1);
+        }
+        return;
+      }
+
+      refreshDiscoverOnRecovery.current = true;
+      const delay = HEALTH_RETRY_DELAYS_MS[attempt];
+      if (delay === undefined || (!res.ok && !res.error.retryable)) {
+        setLiveHealth('offline');
+        return;
+      }
+      setLiveHealth('retrying');
+      retryTimer = window.setTimeout(() => void check(attempt + 1), delay);
+    }
+
+    void check(0);
     return () => {
-      cancelled = true;
+      controller.abort();
+      window.clearTimeout(retryTimer);
     };
-  }, [mode, discoverRefreshKey]);
+  }, [mode, healthCheckKey]);
 
   const navigateTo = async (next: PageTab) => {
     const intent = cancelTopicOpening();
@@ -244,6 +268,7 @@ export function App() {
 
   const handleModeChange = (nextMode: ApiMode) => {
     cancelTopicOpening();
+    refreshDiscoverOnRecovery.current = false;
     setApiMode(nextMode);
     setModeState(nextMode);
     setDiscoverRefreshKey((k) => k + 1);
@@ -293,12 +318,13 @@ export function App() {
   );
 
   const showModeStrip = mode === 'mock' || showDevBar;
-  const liveStatusLabel =
-    liveHealth === 'ok'
-      ? 'Live · 已连接'
-      : liveHealth === 'offline'
-        ? 'Live · 未连后端'
-        : 'Live · 检测中';
+  const liveStatusLabel = {
+    ok: 'Live · 已连接',
+    offline: 'Live · 点击重试',
+    retrying: 'Live · 正在重连',
+    checking: 'Live · 检测中',
+  }[liveHealth];
+  const canRetryHealth = liveHealth === 'offline' || liveHealth === 'retrying';
 
   return (
     <div className={`app-shell${page === 'explore' && activeExploration ? ' app-shell--workbench' : ''}`}>
@@ -395,11 +421,14 @@ export function App() {
             <button
               type="button"
               className={`live-status-pill ${liveHealth}`}
-              onClick={() => setShowDevBar((v) => !v)}
-              title="点击展开或收起调试模式切换栏"
+              onClick={() => {
+                if (canRetryHealth) setHealthCheckKey((key) => key + 1);
+                else setShowDevBar((v) => !v);
+              }}
+              title={canRetryHealth ? '点击重新检测后端连接' : '点击展开或收起调试模式切换栏'}
             >
               <span className="live-dot" aria-hidden="true" />
-              <span>{liveStatusLabel}</span>
+              <span aria-live="polite">{liveStatusLabel}</span>
             </button>
           )}
           <button

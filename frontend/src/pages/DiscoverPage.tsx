@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ChevronDown,
@@ -46,22 +46,29 @@ export function DiscoverPage({
   const [data, setData] = useState<DiscoverResponseData | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('全部');
   const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
+  const cardsRequest = useRef<AbortController | null>(null);
 
-  const fetchCards = async () => {
+  const fetchCards = useCallback(async () => {
+    cardsRequest.current?.abort();
+    const controller = new AbortController();
+    cardsRequest.current = controller;
     setLoading(true);
     setLoadError(null);
-    const res = await apiDiscover();
+    const res = await apiDiscover(undefined, controller.signal);
+    if (controller.signal.aborted) return;
+    cardsRequest.current = null;
     setLoading(false);
     if (!res.ok) {
       setLoadError(res.error.message);
       return;
     }
     setData(res.data);
-  };
+  }, []);
 
   useEffect(() => {
     void fetchCards();
-  }, [refreshSignal]);
+    return () => cardsRequest.current?.abort();
+  }, [fetchCards, refreshSignal]);
 
   const categories = useMemo(() => {
     const seen = new Set<string>();

@@ -43,6 +43,32 @@ describe('apiClient live mode contract handling', () => {
     }
   });
 
+  it('probes health without a JSON request header or cached response', async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true, data: { status: 'ok' } }));
+    vi.stubGlobal('fetch', fetch);
+
+    await apiHealth();
+
+    const options = fetch.mock.calls[0][1];
+    expect(options.method).toBe('GET');
+    expect(options.cache).toBe('no-store');
+    expect(options.headers.has('Content-Type')).toBe(false);
+  });
+
+  it('cancels an active health request when its caller aborts', async () => {
+    const controller = new AbortController();
+    const fetch = vi.fn((_url: string, { signal }: RequestInit) => new Promise<Response>((_, reject) => {
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }));
+    vi.stubGlobal('fetch', fetch);
+
+    const request = apiHealth(controller.signal);
+    controller.abort();
+
+    expect(await request).toMatchObject({ ok: false, error: { code: 'TIMEOUT' } });
+    expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true);
+  });
+
   it('passes through FastAPI 422 INVALID_INPUT envelopes on start', async () => {
     vi.stubGlobal(
       'fetch',
